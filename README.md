@@ -1,6 +1,6 @@
 # TabulaRasa — Zero-Mathlib Formal Verification for Difference-Scaled Magmas & Post-Quantum Rings
 
-- **Author:** Stephan Arrington (Independent Researcher)
+- **Author:** Stephan Arrington (Independent Researcher · [ORCID 0009-0008-5000-5084](https://orcid.org/0009-0008-5000-5084))
 - **Repository:** [https://github.com/steph4n-gh/tabularasa-lean](https://github.com/steph4n-gh/tabularasa-lean)
 - **Lean Toolchain:** `leanprover/lean4:v4.36.0` (`lakefile.toml` enforces `warningAsError = true`)
 
