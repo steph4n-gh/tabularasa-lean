@@ -1,0 +1,28 @@
+# Lean 4 build cache
+.lake/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+
+# LaTeX intermediates (keep final main.pdf and release main.bbl)
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.toc
+paper/*.blg
+paper/*.bbl
+paper_crypto/*.aux
+paper_crypto/*.log
+paper_crypto/*.out
+paper_crypto/*.fls
+paper_crypto/*.fdb_latexmk
+paper_crypto/*.toc
+paper_crypto/*.blg
+paper_crypto/*.bbl
+
+# Python bytecode
+__pycache__/
+*.pyc

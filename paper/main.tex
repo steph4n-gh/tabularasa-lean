@@ -1,0 +1,872 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+\usepackage[hidelinks,colorlinks=true,linkcolor=blue!55!black,citecolor=teal!60!black,urlcolor=blue!55!black]{hyperref}
+\emergencystretch=2em
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Notation macros
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\NF}{\mathcal{N}_F}
+\newcommand{\half}{\tfrac{1}{2}}
+\newcommand{\starop}{\mathbin{\star}}
+\newcommand{\normhalf}[1]{\|#1\|_{1/2}}
+\DeclareRobustCommand{\lean}[1]{%
+  \ifmmode\text{\upshape\small\ttfamily #1}%
+  \else{\upshape\small\ttfamily\def\_{\textunderscore\allowbreak}#1}%
+  \fi}
+\DeclareRobustCommand{\tlean}[1]{{\upshape\ttfamily #1}}
+\DeclareRobustCommand{\fpath}[1]{{\upshape\ttfamily\small\nolinkurl{#1}}}
+\newcommand{\SC}{\mathrm{SchurCohn}_3}
+
+\title[Exact Complex Radius-$1/2$ Phase Boundary for Difference-Scaled Magmas]{%
+  The Exact Complex Radius-$1/2$ Phase Boundary\\
+  for Difference-Scaled Magmas}
+
+\author{Stephan Arrington}
+\address{Independent Researcher}
+\urladdr{https://github.com/steph4n-gh/tabularasa-lean}
+\date{November 29, 2026}
+
+\subjclass[2020]{Primary 08A05, 11R06; Secondary 03B35, 15A18, 20N02}
+\keywords{Difference-scaled magma, single-axiom equational logic, dyadic polynomial synthesis, spectral radius, Schur--Cohn Bezoutian, Lean~4 formal verification}
+
+\begin{document}
+
+\begin{abstract}
+Let $F(t) = t^d + c_{d-1} t^{d-1} + \dots + c_0 \in \Z[t]$ ($d \ge 1$) be a monic integer polynomial with companion endomorphism $A_F : \Z^d \to \Z^d$, and equip $\Z^d \cong \Z[t]/(F)$ with the single binary difference-scaled magma operation $a \starop b := A_F(a - b)$. When can binary subtraction $x - y$ be recovered as a magma term in $\starop$ (equivalently, when does $\starop$ admit a unary inversion term and a torsion-free single-axiom equational characterization on $(\Z^d, \starop)$)?
+
+We resolve this problem completely and constructively in every degree $d \ge 1$, establishing a machine-checked, zero-Mathlib Lean~4 formalization (\fpath{Discovered/ExactPhaseBoundary.lean}; 26/26 public theorems audited with zero \lean{Classical.choice} and zero \lean{Quot.sound}). First, over pure $\Z$, we prove a \emph{Master Five-Way Equivalence} showing that binary subtraction recovery, unary inversion, torsion-free single-axiom realizability, existence of an inverse polynomial $P \in t\Z[t]$ with dyadic weight $\normhalf{P} \le \half$, and strict integer matrix contraction $\|(A_F^{-1})^k\|_1 < 2^k$ (with $F(0) = \pm 1$) are strictly equivalent; sufficiency is constructive via an explicit division-free greedy dyadic compiler. Second, without real numbers, square roots, or Jordan normal form, we prove a zero-axiom weighted Cauchy--Schwarz identity in $R[i]$ over any ordered square ring $(K, R)$ with $-1 \notin R.P$ that handles arbitrary root multiplicities (Jordan blocks) and yields a conditional \emph{Six-Way Complex Spectral Equivalence} whose classical specialization over $\C$ proves that realizability holds if and only if $F(0) = \pm 1$ and every complex root $\lambda$ of $F$ satisfies $|\lambda| > \half$. Third, we establish the Northcott squared-norm upper bound $N(\lambda) \le 4^{d-1}$ (strict over $\C$ for $d \ge 2$), implying fixed-degree finiteness. Finally, over pure $\Z$ without real analysis or splitting hypotheses, we prove complete infinite classifications for three polynomial families: exactly \textbf{8} monic quadratics in $\Z^2$, exactly \textbf{9} monic biquadratics $t^4 + a t^2 + 1$ ($|a| \le 4$, capturing a knife-edge totally-complex transition between $a = 4$ and $a = 5$), and exactly \textbf{62} monic cubics in $\Z^3$, proved via an exact pure-integer Toeplitz Schur--Cohn Bezoutian Lyapunov identity. All Lean~4 source files and verification scripts are publicly available at \url{https://github.com/steph4n-gh/tabularasa-lean}.
+\end{abstract}
+
+\maketitle
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================================
+
+A classical theme in universal algebra and equational logic asks how much algebraic structure can be compressed into a single binary operation and a single equational law. Tarski~\cite{tarski1938} characterized Abelian groups in terms of subtraction $a \starop b = a - b$, Higman and Neumann~\cite{higman1952} showed that both groups and Abelian groups admit single-axiom equational bases in right division, McCune~\cite{mccune1993} discovered compact single axioms across multiple group signatures via automated deduction, and the recent Equational Theories Project~\cite{bolan2025etp} mapped the complete implication lattice of $4{,}694$ magma laws in Lean~4.
+
+A natural algebraic generalization twists subtraction by a linear endomorphism. Given a monic integer polynomial
+\[
+  F(t) = t^d + c_{d-1} t^{d-1} + \dots + c_1 t + c_0 \in \Z[t] \qquad (d \ge 1)
+\]
+and its companion operator $A_F : \Z^d \to \Z^d$ representing multiplication by $t$ on the lattice $\Z[t]/(F) \cong \Z^d$, define the \emph{difference-scaled magma} $(\Z^d, \starop)$ by
+\begin{equation}\label{eq:star-def}
+  a \starop b \;:=\; A_F(a - b).
+\end{equation}
+If $x - y$ can be expressed as a nested binary expression tree $T(x, y)$ built solely from $\starop$, then the entire Abelian group structure (and, via the single-axiom compiler of our companion module \fpath{Discovered/BeyondTorsionAndCommutativity.lean}, a torsion-free single equational law) is recoverable from the twisted operation $\starop$ alone.
+
+A priori, deciding whether \emph{some} binary magma term of unbounded depth recovers $x - y$ appears to be an intractable search problem over infinitely many expression trees. Earlier work in this project (\fpath{Discovered/UniversalMatrixAndPhaseTransition.lean}) established a striking \emph{necessary} spectral obstruction: over any ordered ring $R$ with $-1 \notin R.P$ and complexification $R[i]$, any complex root $\lambda \in R[i]$ of $F$ with $|\lambda| \le \half$ (i.e., $4 N(\lambda) \le 1$) traps all magma term evaluations inside the unit disk and unconditionally forbids binary subtraction, even on totally complex polynomials such as $t^4 + 5t^2 + 1$ that possess no real roots at all. Together with the algebraic unit condition $F(0) = \pm 1$ (necessary already in degree $1$: $F(t) = t - 2$ has root $|\lambda| = 2 > \half$, yet $a \starop b = 2(a - b)$ always produces even integers and can never compute $x - y$ on $\Z$), this raised a sharp converse question:
+
+\medskip
+\noindent\textbf{Central Question.} \emph{For a monic polynomial $F \in \Z[t]$ of arbitrary degree $d \ge 1$, is the combination of the unit condition $F(0) = \pm 1$ and strict complex clearance $|\lambda| > \half$ for every root $\lambda \in \C$ of $F$ not only necessary, but \emph{exact (necessary and sufficient)} for $(\Z^d, \starop)$ to admit binary subtraction, unary inversion, and torsion-free single-axiom realization?}
+\medskip
+
+\subsection{Main Contributions}
+We answer this question completely and constructively in the affirmative, with every core theorem formally verified in standalone, zero-Mathlib Lean~4~\cite{demoura2021} in \fpath{Discovered/ExactPhaseBoundary.lean}:
+
+\begin{enumerate}
+  \item \textbf{Dyadic-Weight Characterization and Constructive Compiler (Section~\ref{sec:dyadic}).}
+  Every non-variable unary inversion term $T$ induces a polynomial $Q_T \in t\Z[t]$ with strict dyadic weight $\normhalf{Q_T} := \sum_{j \ge 1} |c_j| 2^{-j} < 1$ (Theorem~\ref{thm:dyadic-bound}). Conversely, we construct an explicit division-free greedy synthesis algorithm \lean{synthesizeUnaryInvTerm} that compiles \emph{every} $P \in t\Z[t]$ with $\normhalf{P} \le \half$ into an exact unary inversion term evaluating to $P(A) u$ on every Abelian group (Theorem~\ref{thm:dyadic-synthesis}).
+
+  \item \textbf{Master Five-Way Equivalence over Pure $\Z$ (Section~\ref{sec:five-way}).}
+  Combining a zero-axiom binary-to-unary reduction (Theorem~\ref{thm:bin-to-unary}) with pure-$\N$ block-decay extraction and Bernoulli amplification, we prove that for every $d \ge 1$ and every monic $F \in \Z[t]$, five algebraic and combinatorial conditions are strictly equivalent (Theorem~\ref{thm:five-way}): (1)~binary magma subtraction, (2)~unary inversion, (3)~torsion-free single-axiom satisfaction on $(\Z^d, \starop)$, (4)~$F(0) = \pm 1$ with an inverse polynomial of dyadic weight $\le \half$, and (5)~$F(0) = \pm 1$ with strict integer matrix contraction $\|(A_F^{-1})^k\|_1 < 2^k$ for some $k \ge 1$.
+
+  \item \textbf{Zero-Real-Analysis Spectral Bridge and Northcott Annulus (Section~\ref{sec:spectral}).}
+  By Gelfand's spectral radius formula~\cite{gelfand1941}, $\|(A_F^{-1})^k\|_1 < 2^k$ holds for some $k \ge 1$ over $\C$ if and only if $\rho(A_F^{-1}) < 2$, i.e., every complex root $\lambda$ of $F$ satisfies $|\lambda| > \half$. To formalize this bridge without real numbers, Cauchy completion, square roots, or Jordan normal form, we prove a zero-axiom weighted Cauchy--Schwarz identity in $R[i]$ (Lemma~\ref{lem:weighted-cs}) and use it to derive multiplicity-safe exponential decay for arbitrary products of linear shift factors $\prod (S - \beta_j)$ (Theorem~\ref{thm:shift-decay}). This yields a conditional \emph{Six-Way Equivalence} over any ordered square ring $(K, R)$ (Theorem~\ref{thm:six-way}) that specializes directly to $\C$ via classical complex splitting (Corollary~\ref{cor:complex-spec}). We also prove the list squared-norm bound $N(\lambda) \le 4^{d-1}$ (Theorem~\ref{thm:northcott}), confining every realizable degree-$d$ unit to a bounded Northcott annulus~\cite{northcott1949} analogous to Kronecker's and Lehmer's problems~\cite{kronecker1857,lehmer1933} shifted from radius~$1$ to radius~$\half$.
+
+  \item \textbf{Complete Unconditional Infinite Classifications (Section~\ref{sec:classifications}).}
+  Using Theorem~\ref{thm:five-way} purely over $\Z$ (with no real numbers or splitting assumptions), we classify every polynomial in three infinite families:
+  \begin{itemize}
+    \item \emph{All monic quadratics $t^2 + b t + c_0 \in \Z[t]$:} exactly \textbf{8} work (Theorem~\ref{thm:quad-class}); the golden ratio $\Z[\phi]$ is the unique irreducible infinite-order quadratic up to sign.
+    \item \emph{All monic biquadratics $t^4 + a t^2 + 1 \in \Z[t]$:} exactly \textbf{9} work ($-4 \le a \le 4$, Theorem~\ref{thm:biquad-class}), exhibiting a sharp totally-complex phase transition between $a = 4$ ($\min|\lambda| \approx 0.5176$, realizable, $\NF(10) = 989 < 1024$) and $a = 5$ ($\min|\lambda| \approx 0.4569$, impossible), even though neither polynomial has any root in any ordered square ring with $-1 \notin R.P$ (Corollary~\ref{cor:quartic-knife}).
+    \item \emph{All monic cubics $t^3 + c_2 t^2 + c_1 t + c_0 \in \Z[t]$:} exactly \textbf{62} work ($48$ irreducible, $14$ reducible; $31$ sign-conjugate pairs), matching the three exact integer Schur--Cohn inequalities~\cite{schur1917,cohn1922,fujiwara1926,jury1964} across all of $\Z^3$ (Theorems~\ref{thm:cubic-class}--\ref{thm:cubic-census}). Impossibility for all infinitely many failing cubics is proved over pure $\Z$ via an exact telescoping Toeplitz Bezoutian Lyapunov identity (Theorem~\ref{thm:cubic-lyap}) and four explicit integer negative-certificate vectors.
+  \end{itemize}
+\end{enumerate}
+
+\subsection{Lean~4 Formalization Standard}
+Our formal development lives in the standalone file \fpath{Discovered/ExactPhaseBoundary.lean} ($5{,}838$ lines) and builds cleanly under \lean{lake build --wfail} with zero warnings. Every one of the $26$ public theorems is verified by \lean{\#guard\_msgs in \#print axioms}: $5$ depend on \emph{no axioms whatsoever}, and the remaining $21$ depend solely on \lean{[propext]}---with zero \lean{Classical.choice}, zero \lean{Quot.sound}, zero \lean{sorry}, zero \lean{native\_decide}, zero \lean{omega}, zero \lean{funext}, and zero Mathlib imports.
+
+% ============================================================================
+\section{Dyadic-Weight Theory and Constructive Term Synthesis}
+\label{sec:dyadic}
+% ============================================================================
+
+Let $(G, +, 0, -)$ be an Abelian group, $A \in \mathrm{End}(G)$ an additive endomorphism, and $a \starop b := A(a - b)$. A \emph{unary inversion term} $T : \lean{UnaryInvTerm}$ is generated by the three-constructor inductive grammar
+\[
+  T \;\;::=\;\; \lean{.zero} \;\mid\; \lean{.var} \;\mid\; \lean{.mul}\; T_1\; T_2,
+\]
+with operational semantics
+\begin{align*}
+  \mathrm{eval}_G(A, u, \lean{.zero}) &= 0, \qquad
+  \mathrm{eval}_G(A, u, \lean{.var}) = u, \\
+  \mathrm{eval}_G(A, u, \lean{.mul}\; T_1\; T_2)
+  &= \mathrm{eval}_G(A, u, T_1) \starop \mathrm{eval}_G(A, u, T_2)
+   = A\big(\mathrm{eval}_G(A, u, T_1) - \mathrm{eval}_G(A, u, T_2)\big).
+\end{align*}
+Its associated integer polynomial $Q_T \in \Z[t]$ (stored as a list of coefficients in ascending degree) satisfies
+\[
+  Q_{\lean{.zero}}(t) = 0 \;(\lean{[]}), \qquad
+  Q_{\lean{.var}}(t) = 1 \;(\lean{[1]}), \qquad
+  Q_{\lean{.mul}\; T_1\; T_2}(t) = t\big(Q_{T_1}(t) - Q_{T_2}(t)\big),
+\]
+and evaluates faithfully: $\mathrm{eval}_G(A, u, T) = Q_T(A) u$ for all $u \in G$. Define the depth $\mathrm{depth}(\lean{.zero}) = \mathrm{depth}(\lean{.var}) = 0$ and $\mathrm{depth}(\lean{.mul}\; T_1\; T_2) = 1 + \max(\mathrm{depth}(T_1), \mathrm{depth}(T_2))$.
+
+\begin{definition}[Scale-$N$ Integer Dyadic Weight]
+For $P = [c_0, c_1, \dots, c_m] \in \Z[t]$ and $N \in \N$, define the exact integer-numerator dyadic weight (\lean{dyadicWeight}) by
+\[
+  W_N(P) \;:=\; \sum_{j=0}^{\min(m, N)} |c_j|\, 2^{N - j} \;\in\; \N.
+\]
+Whenever $\mathrm{len}(P) \le N + 1$ (no coefficients above degree $N$), no terms are truncated and
+\[
+  W_N(P) \;=\; 2^N \normhalf{P}, \qquad \text{where } \normhalf{P} := \sum_{j \ge 0} |c_j|\, 2^{-j}.
+\]
+\end{definition}
+
+Note that multiplying by $t$ shifts coefficients right by one position, satisfying the exact identity $W_{N+1}(t P) = W_N(P)$ for all $N \in \N$ and $P \in \Z[t]$, and $W_N(P \pm Q) \le W_N(P) + W_N(Q)$ by the integer triangle inequality.
+
+\begin{theorem}[Dyadic Bound; \lean{invTermPoly\_dyadicWeight\_bound}]
+\label{thm:dyadic-bound}
+For every $T : \lean{UnaryInvTerm}$ and every $N \ge \mathrm{depth}(T)$, we have $\mathrm{len}(Q_T) \le N + 1$ and $W_N(Q_T) \le 2^N$ (i.e., $\normhalf{Q_T} \le 1$). Moreover, if $T \neq \lean{.var}$, then $c_0(Q_T) = 0$ and the inequality is strict:
+\[
+  W_N(Q_T) < 2^N \qquad\Longleftrightarrow\qquad \normhalf{Q_T} < 1.
+\]
+\end{theorem}
+
+\begin{proof}
+We induct on $T$. If $T = \lean{.zero}$, then $Q_T = []$, so $c_0(Q_T) = 0$ and $W_N(Q_T) = 0 < 2^N$ for every $N \ge 0$. If $T = \lean{.var}$, then $Q_T = [1]$ has length $1 \le N + 1$ and $W_N([1]) = 2^N$.
+
+Now suppose $T = \lean{.mul}\; T_1\; T_2$ with $\mathrm{depth}(T) \le N$. Then $N = M + 1$ with $\mathrm{depth}(T_i) \le M$ for $i = 1, 2$, and $Q_T = t(Q_{T_1} - Q_{T_2})$, so $c_0(Q_T) = 0$ and $W_{M+1}(Q_T) = W_M(Q_{T_1} - Q_{T_2})$.
+\begin{itemize}
+  \item If $T_1 = T_2 = \lean{.var}$, then $Q_{T_1} - Q_{T_2} = 0$, giving $W_{M+1}(Q_T) = 0 < 2^{M+1}$.
+  \item Otherwise, at least one child $T_i$ differs from $\lean{.var}$. By induction, $W_M(Q_{T_1}) + W_M(Q_{T_2}) < 2^M + 2^M = 2^{M+1}$, whence $W_{M+1}(Q_T) = W_M(Q_{T_1} - Q_{T_2}) \le W_M(Q_{T_1}) + W_M(Q_{T_2}) < 2^{M+1}$. \qedhere
+\end{itemize}
+\end{proof}
+
+To invert Theorem~\ref{thm:dyadic-bound} constructively, we split any integer polynomial of bounded dyadic weight into two signed pieces of controlled weight without division or modulo.
+
+\begin{proposition}[Division-Free Signed Greedy Split; \lean{greedySplitQ}]
+\label{prop:greedy-split}
+There is an explicit recursive function $\lean{greedySplitQ}(q, k, P) = (P_1, P_2)$ on $q, k \in \N$ and $P \in \Z[t]$ such that, whenever $\mathrm{len}(P) \le k + 1$:
+\begin{enumerate}
+  \item $P = P_1 - P_2$ pointwise (in fact, each coefficient of $P$ is partitioned into $c_j = a_j - b_j$ with $|a_j| + |b_j| = |c_j|$);
+  \item $\mathrm{len}(P_1) \le k + 1$, $\mathrm{len}(P_2) \le k + 1$, and $W_k(P_1) + W_k(P_2) = W_k(P)$;
+  \item $W_k(P_1) \le q \cdot 2^k$; in particular, if $W_k(P) \le 2 q \cdot 2^k$, then $W_k(P_1) \le q \cdot 2^k$ and $W_k(P_2) \le q \cdot 2^k$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+Process coefficients from degree $0$ to $k$ maintaining remaining budget $q' \in \N$ for $P_1$ (representing budget $q' \cdot 2^{k-j}$ at degree $j$). At the head coefficient $c$ with unit weight $2^{k-j}$, allocate $a := \mathrm{sign}(c)\min(|c|, q')$ to $P_1$ and $b := -(c - a)$ to $P_2$ so $c = a - b$ and $|a| + |b| = |c|$. The remaining budget for degree $j + 1$ doubles to $2(q' - |a|)$ because each step down in weight halves the unit cost from $2^{k-j}$ to $2^{k-j-1}$. No integer division occurs, and by induction $W_k(P_1) \le q \cdot 2^k$ while $W_k(P_1) + W_k(P_2) = W_k(P)$ holds identically.
+\end{proof}
+
+\begin{theorem}[Constructive Dyadic Synthesis; \lean{dyadic\_synthesis\_theorem}]
+\label{thm:dyadic-synthesis}
+There is an explicit compiler \lean{synthesizeUnaryInvTerm} such that for every $N \ge 1$ and every $P \in t\Z[t]$ (i.e., $c_0(P) = 0$) with $\mathrm{len}(P) \le N + 1$ and
+\[
+  W_N(P) \le 2^{N-1} \qquad\Longleftrightarrow\qquad \normhalf{P} \le \half,
+\]
+the term $U := \lean{synthesizeUnaryInvTerm}(N, P)$ satisfies $\mathrm{eval}_G(A, u, U) = P(A) u$ for every Abelian group $G$, every $A \in \mathrm{End}(G)$, and every $u \in G$.
+\end{theorem}
+
+\begin{proof}
+We define a recursive compiler $\lean{synthesizeFromR}(k, R)$ for any $k \in \N$ and $R \in \Z[t]$ with $\mathrm{len}(R) \le k + 1$ and $W_k(R) \le 2^k$ (i.e., $\normhalf{R} \le 1$), targeting the shifted polynomial $t R(t)$:
+\begin{itemize}
+  \item If $c_0(R) = 1$, then $W_k(R) = 2^k + W_k(R - 1) \le 2^k$ forces all higher coefficients of $R$ to vanish, so $R = [1]$. Return $\lean{.mul}\;\lean{.var}\;\lean{.zero}$, which evaluates to $A(u - 0) = t \cdot 1$.
+  \item If $c_0(R) = -1$, then similarly $R = [-1]$. Return $\lean{.mul}\;\lean{.zero}\;\lean{.var}$, which evaluates to $A(0 - u) = t \cdot (-1)$.
+  \item If $c_0(R) = 0$ and $k = 0$, then $R = 0$; return $\lean{.zero}$.
+  \item If $c_0(R) = 0$ and $k = k' + 1$, write $R = t R'$ with $\mathrm{len}(R') \le k' + 1$ and $W_{k'}(R') = W_k(R) \le 2^k = 2 \cdot 2^{k'}$. Apply Proposition~\ref{prop:greedy-split} with $q = 1$ at scale $k'$ to split $R' = R_1 - R_2$ with $W_{k'}(R_1) \le 2^{k'}$ and $W_{k'}(R_2) \le 2^{k'}$. Recursively compile $U_1 := \lean{synthesizeFromR}(k', R_1)$ (evaluating to $t R_1(t)$) and $U_2 := \lean{synthesizeFromR}(k', R_2)$ (evaluating to $t R_2(t)$), and return $\lean{.mul}\; U_1\; U_2$, which evaluates to $t\big(t R_1(t) - t R_2(t)\big) = t^2(R_1 - R_2) = t R(t)$.
+\end{itemize}
+Given $P \in t\Z[t]$ with $N \ge 1$, $\mathrm{len}(P) \le N + 1$, and $W_N(P) \le 2^{N-1}$, peel the leading zero to write $P = t R$ with $\mathrm{len}(R) \le N$ and $W_{N-1}(R) = W_N(P) \le 2^{N-1}$, and set $\lean{synthesizeUnaryInvTerm}(N, P) := \lean{synthesizeFromR}(N - 1, R)$. Induction on $k$ proves that the compiled term evaluates identically to $t R(A) u = P(A) u$.
+\end{proof}
+
+\begin{example}[Worked Compilation: Supergolden Ratio $t^3 - t^2 - 1$]
+\label{ex:supergolden}
+Consider the irreducible cubic $F(t) = t^3 - t^2 - 1$ (whose unique real root is the supergolden ratio $\psi \approx 1.4656$, with complex conjugates of modulus $\psi^{-1/2} \approx 0.8260 > \half$). In $\Z[t]/(F)$, we have $t^3 = t^2 + 1$, $t^4 = t^2 + t + 1$, and $t^5 = 2t^2 + t + 1$, so the degree-$4$ polynomial
+\[
+  P(t) = t^2 + t^3 - t^4 \qquad (\text{list } \lean{[0, 0, 1, 1, -1]})
+\]
+satisfies $t P(t) = t^3 + t^4 - t^5 \equiv 1 \pmod{F}$ and has scale-$4$ dyadic weight
+\[
+  W_4(P) = 1 \cdot 2^2 + 1 \cdot 2^1 + 1 \cdot 2^0 = 7 \le 8 = 2^{4-1} \qquad (\normhalf{P} = \tfrac{7}{16} \le \half).
+\]
+Running $\lean{synthesizeUnaryInvTerm}\; 4\; \lean{[0, 0, 1, 1, -1]}$ directly in Lean produces the depth-$4$ unary inversion term
+\[
+  U(u) \;=\; (u \starop 0) \starop \Big((0 \starop u) \starop \big((0 \starop u) \starop 0\big)\Big).
+\]
+One checks directly: $u \starop 0 = A u$, $0 \starop u = -A u$, $(0 \starop u) \starop 0 = -A^2 u$, $(0 \starop u) \starop (-A^2 u) = A(-A u + A^2 u) = (-A^2 + A^3) u$, and therefore
+\[
+  U(u) = A\big(A u - (-A^2 + A^3) u\big) = (A^2 + A^3 - A^4) u = P(A) u = A^{-1} u.
+\]
+Lifting $U$ to a binary subtraction term via Theorem~\ref{thm:bin-to-unary} below (substituting $u \mapsto d := x \starop y$ and $0 \mapsto z := x \starop x$) yields an explicit binary subtraction identity on $(\Z^3, \starop)$:
+\[
+  x - y \;=\; (d \starop z) \starop \Big((z \starop d) \starop \big((z \starop d) \starop z\big)\Big)
+  \qquad (d = x \starop y,\; z = x \starop x).
+\]
+\end{example}
+
+% ============================================================================
+\section{Binary-to-Unary Reduction and the Master Five-Way Equivalence}
+\label{sec:five-way}
+% ============================================================================
+
+\begin{theorem}[Exact Binary-to-Unary Reduction; \lean{magma\_sub\_iff\_unary\_inv}]
+\label{thm:bin-to-unary}
+Let $G$ be a nontrivial Abelian group ($\exists w \in G,\; w \neq 0$), $A \in \mathrm{End}(G)$, and $a \starop b := A(a - b)$. Then:
+\begin{align*}
+  &\Big(\exists T : \lean{MagmaTerm}\; 2,\; \forall x, y \in G,\; T(x, y) = x - y\Big) \\
+  &\qquad\Longleftrightarrow\qquad
+  \Big(\exists U : \lean{UnaryInvTerm},\; \forall u \in G,\; A\big(\mathrm{eval}_G(A, u, U)\big) = u\Big).
+\end{align*}
+\end{theorem}
+
+\begin{proof}
+($\Leftarrow$) Given $U$, construct $T := \lean{unaryInvToSubTerm}(U)$ by replacing every leaf $\lean{.var}$ with $x \starop y = A(x - y)$ and every leaf $\lean{.zero}$ with $x \starop x = 0$. Since $A \in \mathrm{End}(G)$ commutes with every $\lean{UnaryInvTerm}$ evaluation, $T(x, y) = \mathrm{eval}_G(A, A(x - y), U) = A(\mathrm{eval}_G(A, x - y, U)) = x - y$.
+
+($\Rightarrow$) Suppose $T(x, y) = x - y$ for all $x, y \in G$. Because $w \neq 0$, $T$ cannot be the left projection $x$ (evaluating at $(0, w)$ gives $0 = -w$, so $w = 0$) nor the right projection $y$ (evaluating at $(w, 0)$ gives $0 = w$). Hence $T = T_1 \starop T_2$ is compound. Specializing each child at $(u, 0)$ via \lean{magmaTerm2ToUnary} yields unary terms $U_1, U_2$ with $\mathrm{eval}_G(A, u, U_i) = T_i(u, 0)$. Define $U := \lean{substMagmaTerm2}(U_1, U_2, T)$ by substituting $U_1$ for $x$ and $U_2$ for $y$ inside $T$. Because $T$ computes binary subtraction, $\mathrm{eval}_G(A, u, U) = T(U_1(u), U_2(u)) = U_1(u) - U_2(u)$, and therefore
+\[
+  A\big(\mathrm{eval}_G(A, u, U)\big)
+  = A\big(U_1(u) - U_2(u)\big)
+  = U_1(u) \starop U_2(u)
+  = T_1(u, 0) \starop T_2(u, 0)
+  = T(u, 0) = u - 0 = u.
+\]
+(Note: on the trivial group $|G| = 1$, both sides also hold vacuously via $T = x$ and $U = \lean{.var}$.)
+\end{proof}
+
+Now fix $d \ge 1$ and a monic polynomial $F(t) = t^d + c_{d-1} t^{d-1} + \dots + c_0 \in \Z[t]$ represented by $F = (c_0, \dots, c_{d-1}) \in \Z^d$. Its companion endomorphism $A_F : \Z^d \to \Z^d$ (\lean{companionOp}) acts on basis vectors by $A_F e_j = e_{j+1}$ ($0 \le j < d - 1$) and $A_F e_{d-1} = -(c_0 e_0 + \dots + c_{d-1} e_{d-1})$, and satisfies the Cayley--Hamilton identity $F(A_F) v = 0$ for all $v \in \Z^d$ (\lean{companionOp\_annihilates\_monic}).
+
+Define the total integer endomorphism $B_F : \Z^d \to \Z^d$ (\lean{companionInvOp}) by
+\[
+  (B_F v)_i := v_{i+1} - c_0 c_{i+1} v_0 \quad (0 \le i < d - 1), \qquad (B_F v)_{d-1} := -c_0 v_0.
+\]
+Whenever $c_0^2 = 1$ (i.e., $F(0) = \pm 1$), $B_F$ is the exact two-sided inverse $A_F^{-1}$ on $\Z^d$. For every $k \in \N$, define the integer matrix $1$-norm (\lean{matInvNorm1})
+\[
+  \NF(k) \;:=\; \|B_F^k\|_1 \;=\; \max_{0 \le j < d} \|B_F^k e_j\|_1 \;\in\; \N,
+\]
+which satisfies submultiplicativity $\|B_F^k v\|_1 \le \|v\|_1 \cdot \NF(k)$ and $\NF(q m) \le \NF(m)^q$.
+
+\begin{theorem}[Master Five-Way Exact Phase-Boundary Classification; \lean{exact\_phase\_boundary\_five\_way\_classification}]
+\label{thm:five-way}
+For every degree $d \ge 1$ and every monic polynomial $F \in \Z[t]$ of degree $d$, the following five conditions are strictly equivalent:
+\begin{enumerate}
+  \item[\textup{(1)}] \textbf{Binary magma subtraction:} $\exists T : \lean{MagmaTerm}\; 2$ such that $T(x, y) = x - y$ for all $x, y \in \Z^d$ under $a \starop b = A_F(a - b)$.
+  \item[\textup{(2)}] \textbf{Unary inversion:} $\exists U : \lean{UnaryInvTerm}$ such that $A_F(Q_U(A_F) u) = u$ for all $u \in \Z^d$.
+  \item[\textup{(3)}] \textbf{Torsion-free single axiom:} $\exists U : \lean{UnaryInvTerm}$ such that the single equational law \lean{TorsionFreeSingleAxiom}$(U, [F])$ (compiled from $(U, [F])$, imposing no finite-order relation $A^k = I$) holds identically on $(\Z^d, \starop)$.
+  \item[\textup{(4)}] \textbf{Dyadic weight-$\half$ inverse polynomial:} $F(0)^2 = 1$ and $\exists N \ge 1$, $\exists P \in t\Z[t]$ with $\mathrm{len}(P) \le N + 1$, $W_N(P) \le 2^{N-1}$ (i.e., $\normhalf{P} \le \half$), and $A_F(P(A_F) u) = u$ for all $u \in \Z^d$.
+  \item[\textup{(5)}] \textbf{Strict integer matrix contraction at radius $1/2$:} $F(0)^2 = 1$ and $\exists k \ge 1$ such that
+  \[
+    \NF(k) = \|(A_F^{-1})^k\|_1 < 2^k \qquad\Longleftrightarrow\qquad \big\|\big(\half A_F^{-1}\big)^k\big\|_1 < 1.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=black!75, rounded corners=3pt, fill=blue!4, text width=3.55cm, align=center, font=\footnotesize, inner sep=5pt},
+  spec/.style={draw=teal!75!black, rounded corners=3pt, fill=teal!6, text width=5.3cm, align=center, font=\footnotesize, inner sep=5pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!75},
+  darr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick, draw=black!75},
+  sarr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick, draw=teal!75!black, dashed}
+]
+  % Top row
+  \node[box] (c2) at (0, 0) {\textbf{(2) Unary Inversion}\\$\exists U,\; A_F Q_U(A_F) = I$};
+  \node[box, left=1.55cm of c2] (c1) {\textbf{(1) Binary Subtraction}\\$\exists T,\; T(x,y) = x - y$};
+  \node[box, right=1.55cm of c2] (c3) {\textbf{(3) Single Axiom}\\{\scriptsize\tlean{TorsionFreeSingleAxiom}}};
+  % Middle row
+  \node[box, below=1.45cm of c1] (c4) {\textbf{(4) Dyadic Weight $\le \half$}\\$F(0)=\pm 1,\; \normhalf{P} \le \half$};
+  \node[box, below=1.45cm of c3] (c5) {\textbf{(5) Matrix Contraction}\\$F(0)=\pm 1,\; \NF(k) < 2^k$};
+  % Bottom centered spectral node
+  \node[spec] (c6) at (0, -4.65) {\textbf{(6) Complex Spectral Clearance}\\$F(0)=\pm 1,\;\forall \lambda,\; |\lambda|_\C > \half$\\{\scriptsize (Thm.~\ref{thm:six-way} under splitting; $\forall \lambda$ necessity uncond.)}};
+
+  % Solid pure-Z equivalence arrows
+  \draw[darr] (c1) -- node[above, font=\scriptsize] {Thm.~\ref{thm:bin-to-unary}} (c2);
+  \draw[darr] (c2) -- node[above, font=\scriptsize, align=center] {Cayley--\\Hamilton} (c3);
+  \draw[arr] (c2.south east) -- node[pos=0.52, above right=-2pt and 4pt, font=\scriptsize, align=left] {Block decay\\(pure $\N$)} (c5.north west);
+  \draw[arr] (c5) -- node[below=2pt, font=\scriptsize] {Bernoulli amplification ($q = \max(2,4a)$)} (c4);
+  \draw[arr] (c4.north east) -- node[pos=0.48, above left=-2pt and 4pt, font=\scriptsize, align=right] {Greedy compiler\\(Thm.~\ref{thm:dyadic-synthesis})} (c2.south west);
+
+  % Outer left teal arrow: (1) -> (6), routing cleanly outside (4)
+  \coordinate (leftTrack) at ([xshift=-0.55cm]c1.west);
+  \draw[arr, draw=teal!75!black]
+    (c1.west) -- (leftTrack) |- (c6.west);
+  \node[font=\scriptsize, text=teal!65!black, align=center, below=2pt]
+    at ($(leftTrack |- c6.west)!0.5!(c6.west)$) {Uncond.\ barrier\\(Thm.~\ref{thm:complex-nec})};
+
+  % Right dashed teal double-arrow: (5) <-> (6), label cleanly outside (6)
+  \draw[sarr] (c5.south) |- (c6.east);
+  \node[font=\scriptsize, text=teal!65!black, align=center, below=2pt, xshift=0.65cm]
+    at ($(c5.south |- c6.east)!0.5!(c6.east)$) {Weighted Cauchy--Schwarz\\decay (Thm.~\ref{thm:shift-decay})};
+\end{tikzpicture}
+\caption{Architecture of the Master Five-Way Equivalence over pure $\Z$ (solid arrows, Theorem~\ref{thm:five-way}) and the Zero-Real-Analysis Complex Spectral Bridge (teal arrows, Section~\ref{sec:spectral}).}
+\label{fig:architecture}
+\end{figure}
+
+\begin{proof}
+Since $e_0 \neq 0$ in $\Z^d$, (1)$\Leftrightarrow$(2) is Theorem~\ref{thm:bin-to-unary}. Equivalence (2)$\Leftrightarrow$(3) follows immediately from the single-axiom characterization of \lean{TorsionFreeSingleAxiom} together with Cayley--Hamilton $F(A_F) = 0$. The remaining cycle $(2) \Rightarrow (5) \Rightarrow (4) \Rightarrow (2)$ runs entirely in $\N$ and $\Z$ (Figure~\ref{fig:architecture}):
+
+\smallskip\noindent\emph{$(2) \Rightarrow (5)$ (\lean{contraction\_of\_unary\_inv}):}
+Suppose $A_F Q_U(A_F) = I$. Inspecting the $0$-th coordinate of $A_F(Q_U(A_F) e_0) = e_0$ gives $-c_0 \cdot (Q_U(A_F) e_0)_{d-1} = 1$, forcing $c_0^2 = 1$, so $B_F = A_F^{-1}$. Write $Q_U(t) = \sum_{j=0}^L a_j t^j$ with $L = \mathrm{depth}(U)$; by Theorem~\ref{thm:dyadic-bound}, $W_L(Q_U) = \sum_{j=0}^L |a_j| 2^{L-j} \le 2^L$. Multiplying $A_F Q_U(A_F) = I$ by $B_F^n$ for any $n \ge L + 1$ yields the integer matrix recurrence
+\[
+  B_F^n \;=\; \sum_{j=0}^L a_j\, B_F^{n - j - 1}.
+\]
+Define $B_0 := \max_{0 \le r \le L} \NF(r)$. We prove by induction on $m \in \N$ that for all $0 \le r \le L$,
+\begin{equation}\label{eq:block-decay}
+  2^m \, \NF\big(m(L + 1) + r\big) \;\le\; 2^{m(L + 1) + r} \, B_0.
+\end{equation}
+The base case $m = 0$ is $\NF(r) \le B_0 \le 2^r B_0$. For the inductive step from $m$ to $m + 1$ (with inner induction on $r \in \{0, \dots, L\}$), set $n := (m + 1)(L + 1) + r \ge L + 1$. For every $0 \le j \le L$, the index $n - j - 1$ satisfies $m(L + 1) \le n - j - 1 < n$, so either it lies in block $m$ or earlier in block $m + 1$, and in both cases obeys $2^m \NF(n - j - 1) \le 2^{n - j - 1} B_0$. Multiplying the recurrence by $2^{m+1}$ and summing gives
+\begin{align*}
+  2^{m+1} \NF(n)
+  &\le 2 \sum_{j=0}^L |a_j|\, 2^m \NF(n - j - 1)
+   \le 2 \sum_{j=0}^L |a_j|\, 2^{n - j - 1} B_0 \\
+  &= 2^{n - L} B_0 \sum_{j=0}^L |a_j|\, 2^{L - j}
+   = 2^{n - L} B_0\, W_L(Q_U) \le 2^n B_0,
+\end{align*}
+since $W_L(Q_U) \le 2^L$. Choosing $m = B_0 + 1$ and $r = 0$ in~\eqref{eq:block-decay}, $2^{B_0 + 1} > B_0$ forces $\NF(k) < 2^k$ at $k = (B_0 + 1)(L + 1) \ge 1$.
+
+\smallskip\noindent\emph{$(5) \Rightarrow (4)$ (\lean{dyadic\_and\_unary\_inv\_of\_contraction}):}
+Suppose $F(0)^2 = 1$ and $a := \NF(m) < 2^m$ for some $m \ge 1$, so $a + 1 \le 2^m$. We use the elementary pure-$\N$ Bernoulli inequality $a^q (a + q) \le a (a + 1)^q$ (valid for all $a, q \in \N$ by a $3$-line induction on $q$). Set $q := \max(2, 4a)$ and $k := q m - 1 \ge 1$. Then
+\[
+  4 \NF(k + 1) \;=\; 4 \NF(q m) \;\le\; 4 a^q \;\le\; (a + 1)^q \;\le\; 2^{q m} \;=\; 2^{k + 1},
+\]
+because $4 a \cdot a^q \le (a + q) a^q \le a (a + 1)^q$ (and for $a = 0$, $4 \cdot 0 \le 1$). Let $v := B_F^{k+1} e_0 \in \Z^d$, and form the shifted polynomial
+\[
+  P(t) \;:=\; t^k \sum_{i=0}^{d-1} v_i t^i \;\in\; t\Z[t]
+\]
+of stored length $k + d$ at scale $N := k + d - 1 \ge 1$. Since $P(A_F) e_0 = A_F^k v = A_F^k B_F^{k+1} e_0 = B_F e_0$, commutativity of polynomials in $A_F$ yields $A_F P(A_F) u = u$ for all $u \in \Z^d$. Moreover, every coefficient $v_i$ sits at degree $k + i \ge k$, so
+\[
+  W_N(P) \;=\; \sum_{i=0}^{d-1} |v_i|\, 2^{N - (k + i)} \;\le\; 2^{N - k} \|v\|_1 \;\le\; 2^{N - k} \NF(k + 1) \;\le\; 2^{N - k} \cdot 2^{k - 1} \;=\; 2^{N - 1}.
+\]
+
+\smallskip\noindent\emph{$(4) \Rightarrow (2)$:}
+Apply Theorem~\ref{thm:dyadic-synthesis} directly to $(N, P)$ to compile $U := \lean{synthesizeUnaryInvTerm}(N, P)$ satisfying $A_F(Q_U(A_F) u) = A_F(P(A_F) u) = u$ for all $u \in \Z^d$.
+\end{proof}
+
+% ============================================================================
+\section{Zero-Real-Analysis Complex Spectral Bridge and Northcott Annulus}
+\label{sec:spectral}
+% ============================================================================
+
+To connect condition~(5) of Theorem~\ref{thm:five-way} to complex roots without invoking real analysis or Mathlib, we work over an arbitrary \emph{ordered square ring} $(K, R)$ (\lean{OrderedSqRing} in \fpath{Discovered/UniversalMatrixAndPhaseTransition.lean}): a commutative ring $K$ equipped with a positive cone $R.P \subseteq K$ closed under addition, multiplication, and squares ($x^2 \in R.P$), containing $0$ and $1$, and satisfying $-1 \notin R.P$. Write $a \le_P b$ for $b - a \in R.P$. On the complexification $R[i] := K \times K$ with complex multiplication $(x_1, y_1)(x_2, y_2) = (x_1 x_2 - y_1 y_2, x_1 y_2 + y_1 x_2)$ and multiplicative squared norm $N(x, y) := x^2 + y^2 \in R.P$, let $\mathrm{rNat}_R : \N \to K$ and $\mathrm{cInt}_R : \Z \to R[i]$ denote the canonical ring embeddings.
+
+\begin{lemma}[Zero-Axiom Weighted Cauchy--Schwarz Identity; \lean{cNorm\_weighted\_identity}]
+\label{lem:weighted-cs}
+For all $a, b \in K$ and all $x, y \in R[i]$:
+\[
+  a(a + b) N(x) + b(a + b) N(y) - a b\, N(x + y) \;=\; N(a x - b y) \;\in\; R.P.
+\]
+Consequently, for all $p, q \in \N$, $p q\, N(x + y) \le_P p(p + q) N(x) + q(p + q) N(y)$ (\lean{cNorm\_weighted\_add\_P}, zero axioms).
+\end{lemma}
+
+\begin{proof}
+For any scalars $u, v \in K$, expanding both sides gives $a(a+b)u^2 + b(a+b)v^2 - ab(u+v)^2 = a^2 u^2 - 2 ab uv + b^2 v^2 = (au - bv)^2$. Summing this identity across the real and imaginary components of $x, y \in K \times K$ yields $N(a x - b y) \in R.P$.
+\end{proof}
+
+\begin{theorem}[Unconditional Complex Root Necessity; \lean{complex\_root\_clears\_half\_of\_sub}]
+\label{thm:complex-nec}
+Let $d \ge 1$ and $F \in \Z[t]$ be monic of degree $d$. If $(\Z^d, \starop)$ admits a binary subtraction term, then for \emph{every} ordered square ring $(K, R)$ with $-1 \notin R.P$ and \emph{every} root $\lambda \in R[i]$ of $F$, $\lambda$ strictly clears the closed disk of radius $\half$:
+\[
+  \neg\, R.P\big(1 - 4 N(\lambda)\big).
+\]
+\end{theorem}
+
+\begin{proof}
+Define the evaluation homomorphism $\Phi : \Z^d \to R[i]$ by $\Phi(v) := \sum_{j=0}^{d-1} \mathrm{cInt}_R(v_j)\, \lambda^j$. Since $F(\lambda) = 0$, $\Phi$ intertwines $A_F$ with multiplication by $\lambda$: $\Phi(A_F v) = \lambda \Phi(v)$, hence $\Phi(u \starop v) = \lambda(\Phi(u) - \Phi(v))$. If $1 - 4 N(\lambda) \in R.P$, then the disk-preservation theorem (\lean{complex\_archimedean\_half\_barrier}) forces $N(T(\Phi(e_0), \Phi(-e_0))) \le_P 1$ for every binary term $T$. Yet $T(e_0, -e_0) = 2 e_0$ maps to $\Phi(2 e_0) = (2, 0)$ of squared norm $4$, yielding $4 \le_P 1$, i.e., $-3 \in R.P$, and adding $2 \in R.P$ gives $-1 \in R.P$, a contradiction.
+\end{proof}
+
+For the converse direction, define the factored shift operator on sequences $s : \N \to R[i]$ recursively by $\mathrm{Shift}_{[]}(s)_k := s_k$ and $\mathrm{Shift}_{\beta :: bs}(s)_k := \mathrm{Shift}_{bs}(n \mapsto s_{n+1} - \beta s_n)_k$ (\lean{applyShiftFactors}). Because factors $\beta_j$ may repeat arbitrarily, $\mathrm{Shift}_{[\beta_1,\dots,\beta_m]}(s) = 0$ captures linear recurrences with arbitrary Jordan blocks.
+
+\begin{theorem}[Multiplicity-Safe Exponential Norm Decay; \lean{shift\_factors\_norm\_decay}]
+\label{thm:shift-decay}
+Let $(K, R)$ be an ordered square ring, and let $a, b \in \N$ satisfy $1 \le b$ and $a < 4 b$. Suppose $\beta_1, \dots, \beta_m \in R[i]$ satisfy $b\, N(\beta_j) \le_P a$ for all $j$, and a sequence $s : \N \to R[i]$ satisfies:
+\begin{enumerate}
+  \item[\textup{(a)}] $\mathrm{Shift}_{[\beta_1, \dots, \beta_m]}(s)_k = 0$ for all $k \in \N$; and
+  \item[\textup{(b)}] \emph{Initial-value natural bounds (\lean{hinit}):} for each $0 \le j < m$, there exists $M_j \in \N$ such that $N(s_j) \le_P \mathrm{rNat}_R(M_j)$.
+\end{enumerate}
+Then there exist $M, p, q \in \N$ with $1 \le q$ and $p < 4 q$ such that for all $k \in \N$,
+\[
+  q^k \, N(s_k) \;\le_P\; M\, p^k.
+\]
+\end{theorem}
+
+\begin{proof}
+We induct on the list of factors. When $m = 0$, $s_k = 0$ for all $k$, so $(M, p, q) = (0, 0, 1)$ works. For $\beta :: bs$, put $w_k := s_{k+1} - \beta s_k$. Then $\mathrm{Shift}_{bs}(w) = 0$, and $w_j$ inherits initial natural bounds for $j < |bs|$ via Lemma~\ref{lem:weighted-cs} ($p = q = 1$: $N(s_{j+1} - \beta s_j) \le_P 2 N(s_{j+1}) + 2 N(\beta) N(s_j)$). By the inductive hypothesis, there exist $M_w, p_w, q_w \in \N$ with $1 \le q_w$, $p_w < 4 q_w$, and $q_w^k N(w_k) \le_P M_w p_w^k$.
+
+Now apply Lemma~\ref{lem:weighted-cs} to $s_{k+1} = \beta s_k + w_k$ with the carefully chosen integer weights
+\[
+  p_0 := 4 b - a \ge 1, \qquad q_0 := 4 b \ge 4.
+\]
+Multiplying by $b$ and using $b\, N(\beta) \le_P a$ yields the one-step norm inequality
+\[
+  q_1 \, N(s_{k+1}) \;\le_P\; \theta \, N(s_k) + C_w \, N(w_k),
+\]
+where $q_1 := p_0 q_0 b \ge 1$, $\theta := p_0(p_0 + q_0) a$, and $C_w := q_0(p_0 + q_0) b$. Crucially, the exact polynomial identity
+\[
+  (8 b - a) a + (4 b - a)^2 \;=\; 16 b^2
+\]
+implies $(p_0 + q_0) a = (8 b - a) a < 16 b^2 = 4 q_0 b$ (since $p_0 = 4b - a \ge 1$), and multiplying by $p_0 \ge 1$ gives the strict contraction ratio $\theta < 4 q_1$!
+
+Finally, unify denominators by setting $D := q_1 q_w \ge 1$, $U := \max(\theta q_w, p_w q_1) < 4 D$, $p := U + 4 D$, $q := 2 D$, and $M := \max(M_0, 2 q_w C_w M_w)$. Then $p = U + 4 D < 8 D = 4 q$, while $U + 1 \le 4 D$ implies $2 U + 1 \le U + 4 D = p$ and $2 q_1 p_w \le 2 U \le p$. By induction on $k$, multiplying the one-step inequality by $2 q_w q^k$ (noting $2 q_w q_1 = q$) yields
+\[
+  q^{k+1} N(s_{k+1}) \;\le_P\; 2 U (M p^k) + M p^k \;=\; (2 U + 1) M p^k \;\le_P\; M p^{k+1},
+\]
+closing the induction with zero square roots and zero real limits.
+\end{proof}
+
+\begin{remark}[Necessity of Initial-Value Bounds \lean{hinit}]
+\label{rem:hinit}
+Over a non-Archimedean ordered square ring such as $\Q(T)$ ordered at $+\infty$, the constant sequence $s_k = T$ satisfies $(S - 1) s = 0$ (with $a = b = 1$), yet $N(s_0) = T^2$ exceeds every natural number $M$. Hypothesis~(b) rules out such non-Archimedean initial terms and holds automatically for embedded integer matrix orbits, where $N(\mathrm{cInt}_R(z)) = \mathrm{rNat}_R(|z|^2)$.
+\end{remark}
+
+\begin{theorem}[Splitting Implies Integer Contraction; \lean{contraction\_of\_complex\_splitting}]
+\label{thm:split-contr}
+Let $(K, R)$ be an ordered square ring with $-1 \notin R.P$, let $1 \le b$ and $a < 4 b$, and suppose $\beta_1, \dots, \beta_m \in R[i]$ satisfy $b\, N(\beta_\ell) \le_P a$ for all $\ell$. If $\mathrm{Shift}_{[\beta_1, \dots, \beta_m]}$ annihilates every embedded coordinate sequence $n \mapsto \mathrm{cInt}_R((B_F^n e_j)_i)$ ($i, j < d$), then there exists $k \ge 1$ such that $\NF(k) < 2^k$.
+\end{theorem}
+
+\begin{proof}
+Each coordinate sequence has initial values in $\mathrm{cInt}_R(\Z)$, satisfying \lean{hinit}. Theorem~\ref{thm:shift-decay} supplies a uniform triple $(M, p, q)$ with $p < 4 q$ across all $d^2$ pairs $(i, j)$ such that $q^k |z_{i,j}(k)|^2 \le_P M p^k$ in $R$, hence $q^k |z_{i,j}(k)|^2 \le M p^k$ in $\N$ by cone transfer (\lean{nat\_le\_of\_rNat\_cone}, using $-1 \notin R.P$). Squaring the $1$-norm gives $q^k \|B_F^k e_j\|_1^2 \le d^2 M p^k$. Since $p + 1 \le 4 q$, Bernoulli's inequality yields an explicit $k \ge 1$ with $d^2 M p^k < (4 q)^k$, forcing $\|B_F^k e_j\|_1^2 < 4^k$ and hence $\NF(k) < 2^k$.
+\end{proof}
+
+Combining Theorems~\ref{thm:five-way}, \ref{thm:complex-nec}, and~\ref{thm:split-contr} gives our main machine-checked spectral theorem:
+
+\begin{theorem}[Conditional Six-Way Complex Spectral Phase Boundary; \lean{exact\_complex\_six\_way\_phase\_boundary}]
+\label{thm:six-way}
+Let $d \ge 1$, let $F \in \Z[t]$ be monic of degree $d$, let $(K, R)$ be an ordered square ring with $-1 \notin R.P$, and let $\mathtt{pairs} \subseteq R[i] \times R[i]$ be a finite list of pairs $(\lambda, \beta)$ satisfying:
+\begin{enumerate}
+  \item[\textup{(\lean{hRoots})}] $F(\lambda) = 0$ and $\lambda \beta = 1$ for every $(\lambda, \beta) \in \mathtt{pairs}$;
+  \item[\textup{(\lean{hSplit})}] whenever $F(0)^2 = 1$, $\mathrm{Shift}_{\mathrm{snd}(\mathtt{pairs})}$ annihilates every embedded inverse-companion coordinate sequence $n \mapsto \mathrm{cInt}_R((B_F^n e_j)_i)$;
+  \item[\textup{(\lean{hArchClear})}] if $\neg R.P(1 - 4 N(\lambda))$ holds for all $(\lambda, \beta) \in \mathtt{pairs}$, then there exist $a, b \in \N$ with $1 \le b$, $a < 4 b$, and $b\, N(\beta) \le_P a$ for all $(\lambda, \beta) \in \mathtt{pairs}$.
+\end{enumerate}
+Then conditions \textup{(1)}--\textup{(5)} of Theorem~\ref{thm:five-way} are strictly equivalent to:
+\[
+  \textup{(6)} \qquad F(0)^2 = 1 \quad\text{and}\quad \forall (\lambda, \beta) \in \mathtt{pairs},\;\; \neg R.P\big(1 - 4 N(\lambda)\big).
+\]
+\end{theorem}
+
+\begin{corollary}[Classical Specialization over $\C$]
+\label{cor:complex-spec}
+Over $K = \R$, $R[i] = \C$, for \emph{every} monic polynomial $F \in \Z[t]$ of degree $d \ge 1$, conditions \textup{(1)}--\textup{(5)} of Theorem~\ref{thm:five-way} hold if and only if $F(0) = \pm 1$ and every complex root $\lambda \in \C$ of $F$ satisfies $|\lambda| > \half$.
+\end{corollary}
+
+\begin{proof}
+Necessity for every root $\lambda \in \C$ is unconditional by Theorems~\ref{thm:five-way} and~\ref{thm:complex-nec}. For sufficiency, when $F(0) = \pm 1$, the Fundamental Theorem of Algebra yields all $d$ complex roots $\lambda_1, \dots, \lambda_d \in \C^\times$ (with multiplicity) and their reciprocals $\beta_j = \lambda_j^{-1}$, establishing \lean{hRoots}. Because $B_F = A_F^{-1}$ satisfies the reciprocal characteristic equation $F^*(B_F) = \prod_{j=1}^d (B_F - \beta_j I) = 0$ by Cayley--Hamilton, $\mathrm{Shift}_{[\beta_1,\dots,\beta_d]}$ annihilates every coordinate sequence of $B_F^n e_j$, establishing \lean{hSplit}. Finally, since $\R$ is totally ordered and Archimedean, $|\lambda_j| > \half$ for all $j$ implies $\max_j |\beta_j|^2 < 4$, so choosing any rational $a/b \in (\max_j |\beta_j|^2, 4)$ establishes \lean{hArchClear}. Theorem~\ref{thm:six-way} then applies directly.
+\end{proof}
+
+\begin{remark}[Independence of \lean{hArchClear} over Non-Totally-Ordered Cone Rings]
+\label{rem:archclear}
+Over general ordered square rings, \lean{hArchClear} carries genuine mathematical content rather than being redundant. Take $K = \R \times \R$ with its componentwise cone $P = \R_{\ge 0} \times \R_{\ge 0}$, and let $s, L = (3 \mp \sqrt{5})/2$ be the roots of $F(t) = t^2 - 3t + 1$. Then $F$ splits in $K[i]$ with reciprocal roots $(s, L)$ and $(L, s)$. Both satisfy $\neg P(1 - 4 N)$ because $4 L^2 > 1$ in the large coordinate, yet every reciprocal still has coordinate $L > 2$, making any common rational bound $N(\beta) \le_P a/b < 4$ impossible.
+\end{remark}
+
+\begin{theorem}[Northcott Squared-Norm Upper Bound; \lean{unit\_root\_norm\_upper\_bound}]
+\label{thm:northcott}
+Let $(K, R)$ be an ordered square ring and let $\mathtt{roots} = [\lambda_1, \dots, \lambda_d]$ ($d \ge 1$) be a list in $R[i]$ such that $N(\prod_{j=1}^d \lambda_j) = 1$ and $1 \le_P 4 N(\lambda_j)$ for every $j$. Then every $\lambda_j$ satisfies
+\[
+  N(\lambda_j) \;\le_P\; 4^{d - 1} \qquad\big(\text{i.e., } \half \le |\lambda_j| \le 2^{d - 1}\big).
+\]
+\end{theorem}
+
+\begin{proof}
+Splitting off $\lambda_j$ from the remaining $d - 1$ elements $\mathtt{rest}$, multiplying $1 \le_P 4 N(\mu)$ across $\mu \in \mathtt{rest}$ gives $1 \le_P 4^{d-1} N(\prod_{\mu \in \mathtt{rest}} \mu)$. Multiplying both sides by $N(\lambda_j) \in R.P$ and substituting $N(\lambda_j) N(\prod \mathtt{rest}) = N(\prod \mathtt{roots}) = 1$ gives $N(\lambda_j) \le_P 4^{d-1}$.
+\end{proof}
+
+\begin{corollary}[Fixed-Degree Finiteness]
+\label{cor:finiteness}
+For $d = 1$, equality in Theorem~\ref{thm:northcott} is attained by $F(t) = t \mp 1$ ($|\lambda| = 1 = 2^0$). Over $\C$ for every $d \ge 2$, strict clearance $|\mu| > \half$ on the remaining $d - 1 \ge 1$ roots yields the strict upper bound $|\lambda_j| < 2^{d - 1}$. By Vi\`ete's relations, $|c_{d - j}| \le \binom{d}{j} 2^{j(d - 1)}$ for all $1 \le j \le d$, so in every fixed degree $d \ge 1$ there are only \emph{finitely many} realizable monic polynomials in $\Z[t]$.
+\end{corollary}
+
+% ============================================================================
+\section{Complete Infinite Classifications and Exact Censuses}
+\label{sec:classifications}
+% ============================================================================
+
+Corollary~\ref{cor:finiteness} guarantees a finite exact count $N_d$ of realizable monic polynomials in every degree $d$ ($N_1 = 2$, namely $t \pm 1$). In this section we prove complete, \emph{unconditional} classifications across three infinite coefficient lattices---all monic quadratics in $\Z^2$, all monic biquadratics $t^4 + a t^2 + 1$ in $\Z$, and all monic cubics in $\Z^3$---entirely over pure $\Z$, without real numbers or splitting hypotheses. Figure~\ref{fig:complex-roots} displays the complex root geometry across these families.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  name=ax1,
+  width=0.45\textwidth,
+  height=0.45\textwidth,
+  axis equal image,
+  xmin=-2.65, xmax=2.65,
+  ymin=-2.55, ymax=2.55,
+  xlabel={$\operatorname{Re}(\lambda)$},
+  ylabel={$\operatorname{Im}(\lambda)$},
+  title={\small (a) Quartic knife-edge \& Golden ratio},
+  grid=major,
+  grid style={gray!18},
+  tick label style={font=\scriptsize},
+  label style={font=\footnotesize},
+  legend style={font=\tiny, at={(0.98,0.02)}, anchor=south east, inner sep=1.5pt, row sep=-1pt, fill=white, fill opacity=0.92, draw=gray!50, cells={anchor=west}},
+]
+  % Forbidden radius-1/2 disk
+  \fill[red!14, draw=red!75!black, thick] (axis cs:0,0) circle [radius=0.5];
+  % Unit circle
+  \draw[gray!65, dashed, thin] (axis cs:0,0) circle [radius=1.0];
+  % Roots
+  \addplot[only marks, mark=diamond*, mark size=2.8pt, color=blue!75!black] table {data/quartic_good.dat};
+  \addlegendentry{$t^4+4t^2+1$ (ok)}
+  \addplot[only marks, mark=x, mark size=3.0pt, very thick, color=red!80!black] table {data/quartic_bad.dat};
+  \addlegendentry{$t^4+5t^2+1$ (fails)}
+  \addplot[only marks, mark=*, mark size=2.2pt, color=teal!75!black] table {data/golden.dat};
+  \addlegendentry{$t^2-t-1$ (ok)}
+  \node[font=\tiny, text=red!75!black] at (axis cs:0,-0.22) {$|\lambda|\le \frac{1}{2}$};
+  \node[font=\tiny, text=gray!70!black] at (axis cs:-1.05,0.92) {$|\lambda|=1$};
+\end{axis}
+
+\begin{axis}[
+  name=ax2,
+  at={($(ax1.east)+(1.55cm,0)$)},
+  anchor=west,
+  width=0.46\textwidth,
+  height=0.45\textwidth,
+  axis equal image,
+  xmin=-4.15, xmax=4.15,
+  ymin=-3.05, ymax=3.35,
+  xlabel={$\operatorname{Re}(\lambda)$},
+  ylabel={$\operatorname{Im}(\lambda)$},
+  title={\small (b) All $186$ roots of the $62$ realizable cubics},
+  grid=major,
+  grid style={gray!18},
+  tick label style={font=\scriptsize},
+  label style={font=\footnotesize},
+  legend style={font=\tiny, at={(0.03,0.97)}, anchor=north west, inner sep=1.5pt, row sep=-1pt, fill=white, fill opacity=0.92, draw=gray!50, cells={anchor=west}},
+]
+  % Northcott circle |lambda| = 4
+  \draw[blue!45!gray, dotted, thick] (axis cs:0,0) circle [radius=4.0];
+  % Unit circle
+  \draw[gray!60, dashed, thin] (axis cs:0,0) circle [radius=1.0];
+  % Forbidden radius-1/2 disk
+  \fill[red!14, draw=red!75!black, thick] (axis cs:0,0) circle [radius=0.5];
+  % All 62 cubics roots
+  \addplot[only marks, mark=*, mark size=1.15pt, color=blue!60!black, opacity=0.65] table {data/cubics_all_roots.dat};
+  \addlegendentry{All $62$ cubics}
+  % Named cubics
+  \addplot[only marks, mark=triangle*, mark size=2.3pt, color=teal!75!black] table {data/cubics_named_roots.dat};
+  \addlegendentry{Trib., Plastic, Superg.}
+  % Sharpest boundary cubics
+  \addplot[only marks, mark=square*, mark size=2.2pt, color=orange!85!black] table {data/cubics_boundary_roots.dat};
+  \addlegendentry{$k^*=16$ boundary ($\min 0.5098$)}
+  \node[font=\tiny, text=blue!45!gray, anchor=east] at (axis cs:3.80,-2.45) {$|\lambda|=4$ (Northcott)};
+\end{axis}
+\end{tikzpicture}
+\caption{Complex-plane geometry of the radius-$1/2$ phase boundary. (a)~The totally-complex quartics $t^4+4t^2+1$ ($\min|\lambda|\approx 0.5176$) and $t^4+5t^2+1$ ($\min|\lambda|\approx 0.4569$) straddle the forbidden disk $|\lambda| \le \half$ along the imaginary axis, alongside $t^2-t-1$ ($\min|\lambda|\approx 0.6180$). (b)~All $186$ complex roots of the $62$ realizable monic cubics lie strictly inside the Northcott annulus $\half < |\lambda| < 4$ (attaining $\min|\lambda| \approx 0.509825$ and $\max|\lambda| \approx 3.8473$).}
+\label{fig:complex-roots}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{All Monic Quadratics \texorpdfstring{$t^2 + b t + c_0 \in \Z[t]$}{t2 + bt + c0} (Exact 8)}
+% ----------------------------------------------------------------------------
+
+\begin{theorem}[Complete Quadratic Classification; \lean{quadratic\_complete\_classification}]
+\label{thm:quad-class}
+For all $(c_0, b) \in \Z^2$, the companion difference-scaled magma of $F(t) = t^2 + b t + c_0$ admits binary subtraction if and only if
+\[
+  (c_0 = 1 \;\wedge\; -2 \le b \le 2) \quad\vee\quad (c_0 = -1 \;\wedge\; -1 \le b \le 1).
+\]
+\end{theorem}
+
+\begin{proof}
+On $\Z^2$, $B_F(x, y) = (y - c_0 b x,\; -c_0 x)$. For the $8$ pairs listed in Table~\ref{tab:quadratics}, direct integer computation verifies $\NF(k^*) < 2^{k^*}$ with $k^* \in \{1, 2, 3\}$, so Theorem~\ref{thm:five-way} yields realizability.
+
+Conversely, if $F$ is realizable, Theorem~\ref{thm:five-way} gives $c_0 \in \{-1, 1\}$ and $\NF(k) < 2^k$ for some $k \ge 1$. For every other pair, elementary $2$-line inductions on $(x_k, y_k) := B_F^k e_0$ show $|x_k| \ge 2^k$ for all $k \ge 0$, contradicting $\NF(k) < 2^k$:
+\begin{itemize}
+  \item If $c_0 = -1$ and $b \ge 2$: $(x_{k+1}, y_{k+1}) = (y_k + b x_k, x_k)$ preserves $x_k \ge 2^k \wedge y_k \ge 0$.
+  \item If $c_0 = -1$ and $b \le -2$: $(x_k \ge 2^k \wedge y_k \le 0) \vee (x_k \le -2^k \wedge y_k \ge 0)$ is invariant.
+  \item If $c_0 = 1$ and $b \le -(r + 1)$ (with $r \ge 1$): $(x_{k+1}, y_{k+1}) = (y_k + (-b) x_k, -x_k)$ preserves $x_k \ge r^k \wedge x_k + y_k \ge 0$, because $x_{k+1} \ge y_k + (r + 1) x_k = r x_k + (x_k + y_k) \ge r^{k+1}$ and $x_{k+1} + y_{k+1} \ge r x_k + y_k \ge x_k + y_k \ge 0$. Setting $r = 2$ covers all $b \le -3$.
+  \item If $c_0 = 1$ and $b \ge r + 1$ (with $r \ge 1$): symmetrically, $(x_k \ge r^k \wedge x_k - y_k \ge 0) \vee (x_k \le -r^k \wedge x_k - y_k \le 0)$ is invariant; setting $r = 2$ covers all $b \ge 3$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{table}[t]
+\centering
+\caption{Complete classification of all $8$ realizable monic quadratics $t^2 + b t + c_0 \in \Z[t]$ (Theorem~\ref{thm:quad-class}).}
+\label{tab:quadratics}
+\small
+\begin{tabular}{@{}r r l r r c l@{}}
+\toprule
+$c_0$ & $b$ & Polynomial & $\min|\lambda|$ & $k^*$ & $\NF(k^*) / 2^{k^*}$ & Ring / Notes \\
+\midrule
+$1$  & $0$     & $t^2 + 1$       & $1.0000$ & $1$ & $1/2$ & Gaussian integers $\Z[i]$ \\
+$1$  & $\pm 1$ & $t^2 \pm t + 1$ & $1.0000$ & $2$ & $2/4$ & Eisenstein integers $\Z[\omega]$ \\
+$1$  & $\pm 2$ & $(t \pm 1)^2$   & $1.0000$ & $3$ & $7/8$ & Repeated root (Jordan block) \\
+$-1$ & $0$     & $t^2 - 1$       & $1.0000$ & $1$ & $1/2$ & Reducible split unit \\
+$-1$ & $\pm 1$ & $t^2 \pm t - 1$ & $0.6180$ & $2$ & $3/4$ & Golden ratio $\Z[\phi]$ (unique irred.\ $\infty$-order) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\subsection{All Biquadratics \texorpdfstring{$t^4 + a t^2 + 1 \in \Z[t]$}{t4 + at2 + 1} and the Knife-Edge Totally-Complex Transition}
+% ----------------------------------------------------------------------------
+
+\begin{theorem}[Complete Biquadratic Phase Transition; \lean{biquadratic\_complete\_phase\_transition}]
+\label{thm:biquad-class}
+For all $a \in \Z$, the companion magma of $F_a(t) = t^4 + a t^2 + 1$ admits binary subtraction if and only if $-4 \le a \le 4$.
+\end{theorem}
+
+\begin{proof}
+On $\Z^4$, $B_{F_a}(x_0, x_1, x_2, x_3) = (x_1,\; x_2 - a x_0,\; x_3,\; -x_0)$. For $-4 \le a \le 4$, exact integer matrix powers contract at $k^* = 1$ ($a = 0$), $k^* = 2$ ($a = \pm 1, \pm 2$), $k^* = 4$ ($a = \pm 3$), and $k^* = 10$ ($a = \pm 4$, with $\mathcal{N}_{F_{\pm 4}}(10) = 989 < 1024$).
+
+For $|a| \ge 5$, even and odd coordinates decouple cleanly under $B_{F_a}^2$:
+\[
+  B_{F_a}^2(x_0, 0, x_2, 0) \;=\; (x_2 - a x_0,\; 0,\; -x_0,\; 0),
+\]
+which coincides identically with the quadratic step for $t^2 + a t + 1$. Applying the $c_0 = 1$ growth invariants from the proof of Theorem~\ref{thm:quad-class} with $r = 4$ (valid for $|a| \ge 5$) yields $|u_m| \ge 4^m$ for all $m \ge 0$, where $B_{F_a}^{2m} e_0 = (u_m, 0, v_m, 0)$. Hence $\|B_{F_a}^{2m} e_0\|_1 \ge |u_m| \ge 4^m = 2^{2m}$ and $\|B_{F_a}^{2m+1} e_0\|_1 = \|(0, u_{m+1}, 0, -u_m)\|_1 \ge |u_{m+1}| \ge 4^{m+1} > 2^{2m+1}$, so $\mathcal{N}_{F_a}(k) \ge 2^k$ for every $k \ge 1$.
+\end{proof}
+
+\begin{corollary}[Knife-Edge Totally-Complex Quartic Transition; \lean{totally\_complex\_quartic\_knife\_edge}]
+\label{cor:quartic-knife}
+For every $a \in \N$, the polynomial $t^4 + a t^2 + 1$ has no roots in any ordered square ring $(K, R)$ with $-1 \notin R.P$ (since $(x^2)^2 + a x^2 \in R.P$ cannot equal $-1$). Nevertheless, $t^4 + 4 t^2 + 1$, with \mbox{$\min|\lambda|_\C = \sqrt{2 - \sqrt{3}} \approx 0.5176$}, is constructively single-axiom realizable, whereas $t^4 + 5 t^2 + 1$, with \mbox{$\min|\lambda|_\C = \sqrt{(5 - \sqrt{21})/2} \approx 0.4569$}, is unconditionally impossible.
+\end{corollary}
+
+% ----------------------------------------------------------------------------
+\subsection{All Monic Cubics \texorpdfstring{$t^3 + c_2 t^2 + c_1 t + c_0 \in \Z[t]$}{t3 + c2 t2 + c1 t + c0} (Exact 62)}
+% ----------------------------------------------------------------------------
+
+For $F(t) = t^3 + c_2 t^2 + c_1 t + c_0 \in \Z[t]$ with $c_0^2 = 1$, its reciprocal polynomial $F^*(z) = z^3 + p z^2 + q z + r$ (where $p := c_0 c_1$, $q := c_0 c_2$, $r := c_0 \in \{-1, 1\}$) has all roots in $|z| < 2$ if and only if $P(w) = 8 w^3 + 4 p w^2 + 2 q w + r$ has all roots in the open unit disk $|w| < 1$. Clearing denominators in the classical Schur--Cohn--Jury conditions~\cite{schur1917,cohn1922,jury1964} ($P(1) > 0$, $-P(-1) > 0$, $|r| < 8$, and $64 - r^2 > |16 q - 4 p r|$) defines the purely integer predicate (\lean{isSchurCohnCubic}):
+\begin{equation}\label{eq:sc3}
+  \SC(c_0, c_1, c_2) \;:\Longleftrightarrow\;
+  c_0^2 = 1 \;\wedge\; 8 + 4 p + 2 q + r > 0 \;\wedge\; 8 - 4 p + 2 q - r > 0 \;\wedge\; |c_1 - 4 q| \le 15.
+\end{equation}
+
+To prove that failure of~\eqref{eq:sc3} unconditionally prevents integer contraction $\NF(k) < 2^k$ \emph{without invoking real analysis or root existence}, we introduce the Toeplitz sum-of-squares Schur--Cohn Bezoutian quadratic form (\lean{cubicQM}):
+\begin{equation}\label{eq:qm-def}
+\begin{aligned}
+  Q_M(y_0, y_1, y_2) \;:=\;& (8 y_0 + 4 p y_1 + 2 q y_2)^2 + (8 y_1 + 4 p y_2)^2 + (8 y_2)^2 \\
+  & - (r y_0 + 2 q y_1 + 4 p y_2)^2 - (r y_1 + 2 q y_2)^2 - (r y_2)^2.
+\end{aligned}
+\end{equation}
+
+\begin{theorem}[Exact Cubic Schur--Cohn Lyapunov Identity; \lean{cubicQM\_step\_identity}]
+\label{thm:cubic-lyap}
+For all $p, q, r, y_0, y_1, y_2 \in \Z$, setting $f_0 := 8 y_0 + 4 p y_1 + 2 q y_2$ and $z := -(r y_0 + 2 q y_1 + 4 p y_2)$,
+\[
+  64\, Q_M(y_0, y_1, y_2) - Q_M(8 y_1, 8 y_2, z) \;=\; (8 f_0 + r z)^2 \;\ge\; 0.
+\]
+\end{theorem}
+
+\begin{proof}
+Let $f_1 = 8 y_1 + 4 p y_2$, $f_2 = 8 y_2$, $g_0 = -z$, $g_1 = r y_1 + 2 q y_2$, $g_2 = r y_2$. Under the scaled step $(y_0', y_1', y_2') = (8 y_1, 8 y_2, z)$, the six linear forms shift to $f_0' = 8 f_1 + 2 q z$, $f_1' = 8 f_2 + 4 p z$, $f_2' = 8 z$, $g_0' = 8 g_1 + 4 p z$, $g_1' = 8 g_2 + 2 q z$, and $g_2' = r z$. Grouping terms via the telescoping identity $A^2 - (A + c)^2 + ((B + c)^2 - B^2) = 2 c (B - A)$ yields
+\[
+  64 Q_M(y) - Q_M(y') \;=\; 64 f_0^2 + r^2 z^2 + 16 z\big(2 q (g_2 - f_1) + 4 p (g_1 - f_2) - 8 z\big).
+\]
+Direct expansion shows $2 q (g_2 - f_1) + 4 p (g_1 - f_2) - 8 z = r f_0$ identically over $\Z$, whence the right-hand side collapses to $64 f_0^2 + 16 r f_0 z + r^2 z^2 = (8 f_0 + r z)^2$.
+\end{proof}
+
+\begin{theorem}[Complete Infinite Cubic Classification; \lean{cubic\_complete\_classification}]
+\label{thm:cubic-class}
+For all $(c_0, c_1, c_2) \in \Z^3$, the companion difference-scaled magma of $F(t) = t^3 + c_2 t^2 + c_1 t + c_0$ admits binary subtraction if and only if $\SC(c_0, c_1, c_2)$ holds.
+\end{theorem}
+
+\begin{proof}
+\emph{Necessity (pure integer Lyapunov obstruction).} Suppose $F$ is realizable, so Theorem~\ref{thm:five-way} gives $c_0^2 = 1$ (hence $r \in \{-1, 1\}$) and $\NF(m) < 2^m$ for some $m \ge 1$. Consider the integer observability map (\lean{cubicQMap}) and its scaled inverse (\lean{cubicQInv8}, $\det Q = 8$):
+\[
+  Q := \begin{pmatrix} 4 & 0 & 0 \\ -2 p & 2 & 0 \\ p^2 - q & -p & 1 \end{pmatrix}, \qquad
+  8 Q^{-1} = \begin{pmatrix} 2 & 0 & 0 \\ 2 p & 4 & 0 \\ 2 q & 4 p & 8 \end{pmatrix}.
+\]
+Direct matrix multiplication confirms $4\, Q(B_F v) = (8 y_1, 8 y_2, z)$ where $y = Q v$. By homogeneity of $Q_M$ ($Q_M(4 y') = 16 Q_M(y')$) and Theorem~\ref{thm:cubic-lyap},
+\[
+  16\big(4 Q_M(Q v) - Q_M(Q(B_F v))\big) \;=\; (8 f_0 + r z)^2 \;\ge\; 0,
+\]
+so $-Q_M(Q(B_F v)) \ge 4 \cdot (-Q_M(Q v))$ for every $v \in \Z^3$.
+
+Now suppose $\SC(c_0, c_1, c_2)$ fails (with $r^2 = 1$). Set $D_1 := 63 + 4 p r - 16 q$, $D_2 := 63 - 4 p r + 16 q$, $S_+ := 8 + 4 p + 2 q + r$, $S_- := 8 - 4 p + 2 q - r$, $A := 2 D_2$, and $B := 64 p - 4 q r$. Because $D_1, D_2 \equiv 3 \pmod 4$ and $S_+, S_- \equiv 1 \pmod 2$, \emph{none of $D_1, D_2, S_+, S_-$ can ever vanish} (geometrically, no monic cubic unit can have a root on $|\lambda| = \half$). Evaluating~\eqref{eq:qm-def} on four explicit integer vectors gives the exact identities (for $r^2 = 1$):
+\begin{align*}
+  Q_M(1, 0, -1) &= 2 D_1, &
+  Q_M(1, 0, 1) &= 2 D_2, \\
+  Q_M(1, 1, 1) &= S_+ \big((32 - 4 r) - S_-\big), &
+  Q_M(-B, A, -B) &= A \cdot 2 D_1 S_+ S_-.
+\end{align*}
+(The fourth identity follows from $Q_M(s, t, s) = A s^2 + 2 B s t + C t^2$ with $C = 16 p^2 - 4 q^2 + 63$ and the $Z = 4 p r - 16 q$ factorization $A C - B^2 = 2 D_1 S_+ S_-$.) Whenever $\SC$ fails, at least one of $D_1 < 0$, $D_2 < 0$, ($S_+ < 0 \wedge S_- < 0$, where $(32 - 4r) - S_- > 28 > 0$), or ($D_1, D_2 > 0$ with $S_+ S_- < 0$) holds, producing an explicit $w \in \Z^3$ with $Q_M(w) < 0$.
+
+Put $u_0 := 8 Q^{-1} w \in \Z^3$; then $Q u_0 = 8 w$, so $-Q_M(Q u_0) = 64(-Q_M(w)) \ge 64 \ge 1$. Induction gives $-Q_M(Q(B_F^k u_0)) \ge 4^k$ for all $k \ge 0$. On the other hand, dropping the nonnegative $f_i^2$ terms in~\eqref{eq:qm-def} gives $-Q_M(Q v) \le g_0^2 + g_1^2 + g_2^2 \le K \|v\|_1^2$ for an explicit constant $K \in \N$ depending only on $(p, q, r)$. Thus $4^k \le K \|B_F^k u_0\|_1^2$ for all $k \ge 0$. Taking $k = q' m$ contradicts $\NF(m)^2 < 4^m$ for large $q'$ by Bernoulli's inequality (\lean{no\_contraction\_of\_quad\_growth}).
+
+\smallskip\noindent\emph{Sufficiency.} Conversely, assume $\SC(c_0, c_1, c_2)$ holds. Adding $1 \le 8 + 4 p + 2 q + r$ and $1 \le 8 - 4 p + 2 q - r$ gives $2 \le 16 + 4 q$, hence $q \ge -3$. Moreover $|4 p + r| \le 7 + 2 q$ gives $4 |p| \le 8 + 2 q$, and combining $4 q - c_1 \le 15$ with $4 c_1 \le 8 + 2 q$ yields $16 q \le 68 + 2 q$, hence $q \le 4$ and $|p| \le 4$. Thus every solution lies in the $162$-point enclosing box $(c_0, c_1, c_2) \in \{-1, 1\} \times [-4, 4]^2$ (with attained ranges $c_1 \in [-3, 3]$, $c_2 \in [-4, 4]$). Filtering this box yields exactly $62$ triples (\lean{exact62Cubics}), and every one of the $62$ is kernel-certified to satisfy $\NF(k^*) < 2^{k^*}$ at its first contraction exponent $1 \le k^* \le 16$, completing the proof via Theorem~\ref{thm:five-way}.
+\end{proof}
+
+\begin{theorem}[Exact $62$-Cubic Complete Census; \lean{schurCohnCubic\_iff\_mem\_exact62}, \lean{cubic\_exact\_62\_census}]
+\label{thm:cubic-census}
+A monic cubic $t^3 + c_2 t^2 + c_1 t + c_0 \in \Z[t]$ admits binary subtraction on $(\Z^3, \starop)$ if and only if $(c_0, c_1, c_2) \in \lean{exact62Cubics}$, a verified duplicate-free list of exact length $62$ ($48$ irreducible, $14$ reducible; $31$ sign-conjugate pairs). Not a single $63$rd monic integer cubic is realizable anywhere in $\Z^3$.
+\end{theorem}
+
+The complete $62$-cubic census is tabulated in Appendix~\ref{app:cubics} (Table~\ref{tab:all62cubics}). Figure~\ref{fig:scaling} illustrates how the first contraction exponent $k^*$ diverges as $\min|\lambda| \to \half^+$ across all $79$ classified polynomials (and highlights the $3 \times 3$ Jordan-block outlier $(t \mp 1)^3$, which sits at $\min|\lambda| = 1$ yet requires $k^* = 7$ because of quadratic polynomial transient growth before $2^{-k}$ overtakes it).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  name=sc1,
+  width=0.435\textwidth,
+  height=0.40\textwidth,
+  xmode=log,
+  xmin=0.007, xmax=0.65,
+  ymin=0, ymax=19.5,
+  xlabel={Spectral margin $\min|\lambda| - \frac{1}{2}$ (log scale)},
+  ylabel={First contraction exponent $k^*$},
+  title={\small (a) Contraction exponent $k^*$ vs.\ margin},
+  grid=major,
+  grid style={gray!18},
+  tick label style={font=\scriptsize},
+  label style={font=\footnotesize},
+  legend style={font=\tiny, at={(0.97,0.97)}, anchor=north east, inner sep=1.5pt, row sep=-1pt, fill=white, fill opacity=0.92, draw=gray!50, cells={anchor=west}},
+]
+  \addplot[only marks, mark=*, mark size=1.8pt, color=blue!65!black, opacity=0.8] table {data/scaling_cubic.dat};
+  \addlegendentry{$62$ cubics}
+  \addplot[only marks, mark=diamond*, mark size=2.6pt, color=orange!85!black] table {data/scaling_biquad.dat};
+  \addlegendentry{$9$ biquadratics}
+  \addplot[only marks, mark=triangle*, mark size=2.4pt, color=teal!75!black] table {data/scaling_quad.dat};
+  \addlegendentry{$8$ quadratics}
+  \node[font=\tiny, anchor=west] (lab16) at (axis cs:0.0080,18.2) {$t^3\mp 3t^2-3t\mp 1$};
+  \draw[gray!70, thin, -{Stealth[length=1.4mm]}] (axis cs:0.0115,17.6) -- (axis cs:0.0101,16.35);
+  \node[font=\tiny, anchor=west] (labq4) at (axis cs:0.032,12.4) {$t^4\pm 4t^2+1$};
+  \draw[gray!70, thin, -{Stealth[length=1.4mm]}] (labq4.west) -- (axis cs:0.0185,10.25);
+  \node[font=\tiny, anchor=east] (labj) at (axis cs:0.57,10.2) {$(t\mp 1)^3$ (Jordan)};
+  \draw[gray!70, thin, -{Stealth[length=1.4mm]}] (axis cs:0.46,9.5) -- (axis cs:0.495,7.35);
+\end{axis}
+
+\begin{axis}[
+  name=sc2,
+  at={($(sc1.east)+(1.75cm,0)$)},
+  anchor=west,
+  width=0.435\textwidth,
+  height=0.40\textwidth,
+  ymode=log,
+  xmin=0, xmax=18,
+  ymin=0.1, ymax=80,
+  xlabel={Power $k$},
+  ylabel={Normalized norm $\NF(k) / 2^k$ (log scale)},
+  title={\small (b) Transient growth vs.\ exponential decay},
+  grid=major,
+  grid style={gray!18},
+  tick label style={font=\scriptsize},
+  label style={font=\footnotesize},
+  legend style={font=\tiny, at={(0.03,0.97)}, anchor=north west, fill=white, fill opacity=0.92, draw=gray!50, cells={anchor=west}},
+]
+  \draw[black!60, dashed, thick] (axis cs:0,1) -- (axis cs:18,1);
+  \addplot[thick, color=red!80!black, mark=x, mark size=1.8pt] table {data/decay_q5.dat};
+  \addlegendentry{$t^4+5t^2+1$ (diverges)}
+  \addplot[thick, color=orange!85!black, mark=square*, mark size=1.4pt] table {data/decay_c16.dat};
+  \addlegendentry{$t^3-3t^2-3t-1$ ($k^*=16$)}
+  \addplot[thick, color=blue!75!black, mark=diamond*, mark size=1.8pt] table {data/decay_q4.dat};
+  \addlegendentry{$t^4+4t^2+1$ ($k^*=10$)}
+  \addplot[thick, color=teal!75!black, mark=*, mark size=1.4pt] table {data/decay_trib.dat};
+  \addlegendentry{Tribonacci ($k^*=2$)}
+  \node[font=\tiny, anchor=east, text=black!75] (thresh) at (axis cs:17.4,0.22) {threshold $\NF(k)/2^k = 1$};
+  \draw[black!60, thin, -{Stealth[length=1.4mm]}] (thresh.north) -- (axis cs:14.2,0.92);
+\end{axis}
+\end{tikzpicture}
+\caption{Quantitative behavior of integer contraction near the phase boundary. (a)~First contraction exponent $k^*$ versus $\min|\lambda| - \half$ across all $79$ classified polynomials. (b)~Normalized $1$-norm trajectory $\NF(k)/2^k$ contrasting the divergent quartic $t^4+5t^2+1$ against the contracting knife-edge polynomials $t^4+4t^2+1$ ($k^* = 10$, $989/1024$) and $t^3-3t^2-3t-1$ ($k^* = 16$, $51679/65536$).}
+\label{fig:scaling}
+\end{figure}
+
+% ============================================================================
+\section{Formalization Architecture, Axiom Audit, and Reproducibility}
+\label{sec:formalization}
+% ============================================================================
+
+The entire formal development is publicly archived at \url{https://github.com/steph4n-gh/tabularasa-lean}. The main theorem file \fpath{Discovered/ExactPhaseBoundary.lean} ($5{,}838$ lines) imports only two project-local modules under \fpath{Discovered/}, namely \fpath{BeyondTorsionAndCommutativity.lean} and \fpath{UniversalMatrixAndPhaseTransition.lean}, with zero Mathlib dependencies. The project builds and tests cleanly via:
+\begin{verbatim}
+lake env lean -DwarningAsError=true Discovered/ExactPhaseBoundary.lean
+lake build --wfail
+lake exe tabularasa test
+\end{verbatim}
+All $88$ Lake build targets succeed with zero warnings and all $14$ regression test groups pass. Every one of the $26$ public theorems in \lean{ExactPhaseBoundary} is statically guarded at the end of the file via \lean{\#guard\_msgs in \#print axioms} (Table~\ref{tab:axioms}): $5$ theorems depend on \emph{no axioms}, $21$ depend solely on \lean{[propext]}, and none depend on \lean{Classical.choice}, \lean{Quot.sound}, \lean{sorryAx}, \lean{Lean.ofReduceBool}, \lean{omega}, \lean{funext}, or custom axioms. In particular, all finite contraction checks (for the $8$ quadratics, $9$ biquadratics, and $62$ cubics up to $k = 16$) reduce inside the Lean kernel by \lean{rfl} or \lean{decide} on fast tuple step functions proved extensionally equal to \lean{companionInvOp}, without \lean{native\_decide} or custom recursion limits.
+
+\begin{table}[t]
+\centering
+\caption{Complete machine-checked axiom audit of all $26$ public theorems in \fpath{Discovered/ExactPhaseBoundary.lean} (every entry guarded by \lean{\#guard\_msgs in \#print axioms}).}
+\label{tab:axioms}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}r l l | r l l@{}}
+\toprule
+\# & Public Theorem (\tlean{ExactPhaseBoundary.*}) & Axioms & \# & Public Theorem (\tlean{ExactPhaseBoundary.*}) & Axioms \\
+\midrule
+1  & \tlean{invTermPoly\_dyadicWeight\_bound}          & \tlean{[propext]} & 14 & \tlean{shift\_factors\_norm\_decay}            & \tlean{[propext]} \\
+2  & \tlean{dyadic\_synthesis\_theorem}                 & \tlean{[propext]} & 15 & \tlean{contraction\_of\_complex\_splitting}    & \tlean{[propext]} \\
+3  & \tlean{magma\_sub\_iff\_unary\_inv}                & \textbf{none}    & 16 & \tlean{unit\_root\_norm\_upper\_bound}         & \tlean{[propext]} \\
+4  & \tlean{companionOp\_isAddEndo}                     & \tlean{[propext]} & 17 & \tlean{exact\_complex\_six\_way\_phase\_boundary} & \tlean{[propext]} \\
+5  & \tlean{companionInvOp\_isAddEndo}                  & \tlean{[propext]} & 18 & \tlean{quadratic\_complete\_classification}    & \tlean{[propext]} \\
+6  & \tlean{companionOp\_annihilates\_monic}            & \tlean{[propext]} & 19 & \tlean{biquadratic\_complete\_phase\_transition} & \tlean{[propext]} \\
+7  & \tlean{contraction\_of\_unary\_inv}                & \tlean{[propext]} & 20 & \tlean{totally\_complex\_quartic\_knife\_edge} & \tlean{[propext]} \\
+8  & \tlean{dyadic\_and\_unary\_inv\_of\_contraction}   & \tlean{[propext]} & 21 & \tlean{cubicQM\_step\_identity}                & \tlean{[propext]} \\
+9  & \tlean{exact\_phase\_boundary\_five\_way\_classification} & \tlean{[propext]} & 22 & \tlean{exact62Cubics\_length}           & \textbf{none} \\
+10 & \tlean{nat\_le\_of\_rNat\_cone}                    & \tlean{[propext]} & 23 & \tlean{exact62Cubics\_nodup\_bool}             & \textbf{none} \\
+11 & \tlean{cNorm\_weighted\_identity}                  & \textbf{none}    & 24 & \tlean{schurCohnCubic\_iff\_mem\_exact62}      & \tlean{[propext]} \\
+12 & \tlean{cNorm\_weighted\_add\_P}                    & \textbf{none}    & 25 & \tlean{cubic\_complete\_classification}        & \tlean{[propext]} \\
+13 & \tlean{complex\_root\_clears\_half\_of\_sub}       & \tlean{[propext]} & 26 & \tlean{cubic\_exact\_62\_census}               & \tlean{[propext]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Open Problems and Future Directions}
+\label{sec:open}
+% ============================================================================
+
+Our exact classification naturally opens five concrete avenues for further research:
+
+\begin{enumerate}
+  \item \textbf{Higher-degree censuses and the radius-$1/2$ Lehmer problem.}
+  The exact counts of realizable monic polynomials begin $N_1 = 2$, $N_2 = 8$, $N_3 = 62$. Computing the exact quartic count $N_4$ and higher counts via the degree-$d$ Cohn--Fujiwara Toeplitz Bezoutian, and determining the infimal spectral gap $\delta_d := \min\{\min|\lambda| - \half : \deg F = d,\; F \text{ realizable}\}$ as $d \to \infty$ (where $\delta_2 = \phi^{-1} - \half \approx 0.1180$ and $\delta_3 \approx 0.009825$), poses a radius-$1/2$ analogue of Lehmer's problem~\cite{lehmer1933}.
+
+  \item \textbf{Optimal magma-term depth near the boundary.}
+  Theorem~\ref{thm:five-way} compiles any contracting polynomial into an explicit term, but its depth grows via the conservative Bernoulli factor $q = \max(2, 4a)$. What is the exact asymptotic scaling of the \emph{minimum} binary-term depth $D^*(F)$ as $\min|\lambda| \to \half^+$?
+
+  \item \textbf{Asymmetric linear magmas and $k$-ary operations.}
+  For general linear binary operations $a \starop b = \alpha a + \beta b$ (with commuting operators $\alpha, \beta$), our dyadic-weight framework suggests an exact two-parameter spectral boundary governed by $|\alpha| + |\beta| > 1$ (or weighted tree norms), while $k$-ary difference-scaled operations shift the critical disk from radius $\half$ to radius $1/k$.
+
+  \item \textbf{Non-commutative operators and the joint spectral radius.}
+  Replacing a single companion matrix $A_F$ by a non-commuting family of operators turns the contraction threshold $\rho(A_F^{-1}) < 2$ into a joint spectral radius problem.
+
+  \item \textbf{Companion Mathlib instantiation and integer stability certificates.}
+  A short companion module importing Mathlib's complex numbers and Fundamental Theorem of Algebra would discharge the classical specialization Corollary~\ref{cor:complex-spec} inside Lean directly. Separately, our pure-integer Toeplitz Bezoutian Lyapunov method (Theorem~\ref{thm:cubic-lyap}) generalizes directly to formally verified discrete-time stability certificates for higher-order integer digital filters and linear controllers.
+\end{enumerate}
+
+\section*{Acknowledgments and Tooling Disclosure}
+\noindent\textbf{Artifact availability.} All Lean~4 source modules, data-generation scripts, and end-to-end verification tooling accompanying this manuscript are publicly available at \url{https://github.com/steph4n-gh/tabularasa-lean}.
+
+\medskip
+\noindent\textbf{AI-assisted formalization disclosure.} Large-language-model coding and proof-search assistants were used during this project to assist with Lean~4 proof engineering, computational witness exploration, verification scripting, and manuscript drafting. No mathematical claim rests on AI output: every one of the $26$ public theorems in \fpath{Discovered/ExactPhaseBoundary.lean} is independently checked from first principles by the Lean~4 kernel (\texttt{v4.36.0}, zero Mathlib, zero \lean{sorry}, zero \lean{native\_decide}) under compile-time \lean{\#guard\_msgs in \#print axioms} guards (at most \lean{[propext]}).
+
+% ============================================================================
+\clearpage
+\appendix
+\section{Complete Census of All 62 Realizable Monic Cubic Units}
+\label{app:cubics}
+% ============================================================================
+
+Table~\ref{tab:all62cubics} lists all $62$ realizable monic cubic polynomials in $\Z[t]$ proved exhaustive by Theorems~\ref{thm:cubic-class} and~\ref{thm:cubic-census}, grouped into $31$ sign-conjugate pairs $F_-(t) = t^3 + c_2 t^2 + c_1 t - 1$ and $F_+(t) = -F_-(-t) = t^3 - c_2 t^2 + c_1 t + 1$.
+
+\input{table_62_cubics.tex}
+
+\bibliographystyle{amsplain}
+\bibliography{refs}
+
+\end{document}

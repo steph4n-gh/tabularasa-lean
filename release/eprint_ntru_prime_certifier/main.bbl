@@ -1,0 +1,69 @@
+\providecommand{\bysame}{\leavevmode\hbox to3em{\hrulefill}\thinspace}
+\providecommand{\MR}{\relax\ifhmode\unskip\space\fi MR }
+% \MRhref is called by the amsart/book/proc definition of \MR.
+\providecommand{\MRhref}[2]{%
+  \href{http://www.ams.org/mathscinet-getitem?mr=#1}{#2}
+}
+\providecommand{\href}[2]{#2}
+\begin{thebibliography}{10}
+
+\bibitem{albrecht2016subfield}
+Martin Albrecht, Shi Bai, and L{\'e}o Ducas, \emph{A subfield lattice attack on
+  overstretched {NTRU} assumptions: Cryptanalysis of some {FHE} and graded
+  encoding schemes}, Advances in Cryptology -- CRYPTO 2016, Lecture Notes in
+  Computer Science, vol. 9814, Springer, 2016, pp.~153--178.
+
+\bibitem{arrington2026phase}
+Stephan Arrington, \emph{The exact complex radius-$1/2$ phase boundary for
+  difference-scaled magmas}, Companion manuscript and Lean~4 formalization,
+  \url{https://github.com/steph4n-gh/tabularasa-lean}, 2026.
+
+\bibitem{bernstein2020ntruprime3}
+Daniel~J. Bernstein, Billy~Bob Brumley, Ming-Shing Chen, Chitchanok
+  Chuengsatiansup, Tanja Lange, Adrian Marotzke, Bo-Yuan Peng, Nicola Tuveri,
+  Christine van Vredendaal, and Bo-Yin Yang, \emph{{NTRU Prime}: Round 3
+  specification}, NIST Post-Quantum Cryptography Standardization Project, Round
+  3 Submission, 2020, \url{https://ntruprime.cr.yp.to/}.
+
+\bibitem{bernstein2017ntruprime}
+Daniel~J. Bernstein, Chitchanok Chuengsatiansup, Tanja Lange, and Christine van
+  Vredendaal, \emph{{NTRU Prime}: Reducing attack surface at low cost},
+  Selected Areas in Cryptography -- SAC 2017, Lecture Notes in Computer
+  Science, vol. 10719, Springer, 2018, IACR Cryptology ePrint Archive, Report
+  2016/461, pp.~235--260.
+
+\bibitem{brent1978fast}
+Richard~P. Brent and H.~T. Kung, \emph{Fast algorithms for manipulating formal
+  power series}, Journal of the ACM \textbf{25} (1978), no.~4, 581--595.
+
+\bibitem{cox2012galois}
+David~A. Cox, \emph{Galois theory}, 2nd ed., John Wiley \& Sons, 2012.
+
+\bibitem{cramer2016recovering}
+Ronald Cramer, L{\'e}o Ducas, Chris Peikert, and Oded Regev, \emph{Recovering
+  short generators of principal ideals in cyclotomic rings}, Advances in
+  Cryptology -- EUROCRYPT 2016, Lecture Notes in Computer Science, vol. 9666,
+  Springer, 2016, pp.~559--585.
+
+\bibitem{lyubashevsky2013ideal}
+Vadim Lyubashevsky, Chris Peikert, and Oded Regev, \emph{On ideal lattices and
+  learning with errors over rings}, Journal of the ACM \textbf{60} (2013),
+  no.~6, 43:1--43:35.
+
+\bibitem{openssh2022sntrup}
+{OpenSSH Developers}, \emph{{OpenSSH 9.0} and {10.0} release notes: Hybrid
+  streamlined {NTRU Prime} (\nolinkurl{sntrup761x25519-sha512@openssh.com},
+  default in {OpenSSH 9.0--9.9}; succeeded as default by
+  \nolinkurl{mlkem768x25519-sha256} in {10.0})},
+  \url{https://www.openssh.com/txt/release-9.0} and
+  \url{https://www.openssh.com/txt/release-10.0}, 2025.
+
+\bibitem{rabin1980probabilistic}
+Michael~O. Rabin, \emph{Probabilistic algorithms in finite fields}, SIAM
+  Journal on Computing \textbf{9} (1980), no.~2, 273--280.
+
+\bibitem{rump2006verification}
+Siegfried~M. Rump, \emph{Verification of positive definiteness}, BIT Numerical
+  Mathematics \textbf{46} (2006), no.~2, 433--452.
+
+\end{thebibliography}

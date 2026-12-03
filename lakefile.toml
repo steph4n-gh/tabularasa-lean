@@ -1,0 +1,17 @@
+name = "tabularasa"
+version = "0.2.0"
+defaultTargets = ["TabulaRasa", "tabularasa", "Discovered"]
+
+[leanOptions]
+warningAsError = true
+
+[[lean_lib]]
+name = "TabulaRasa"
+
+[[lean_lib]]
+name = "Discovered"
+
+[[lean_exe]]
+name = "tabularasa"
+root = "Main"
+supportInterpreter = true

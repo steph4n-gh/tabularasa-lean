@@ -1,0 +1,435 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit,backgrounds}
+\usepackage[hidelinks,colorlinks=true,linkcolor=blue!55!black,citecolor=teal!60!black,urlcolor=blue!55!black]{hyperref}
+\emergencystretch=2em
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Notation macros
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\NF}{\mathcal{N}_F}
+\newcommand{\Gal}{\mathrm{Gal}}
+\newcommand{\Aut}{\mathrm{Aut}}
+\newcommand{\disc}{\mathrm{disc}}
+\newcommand{\Round}{\mathrm{Round}_3}
+\newcommand{\cmod}{\mathrm{centerMod}}
+\DeclareRobustCommand{\lean}[1]{%
+  \ifmmode\text{\upshape\small\ttfamily #1}%
+  \else{\upshape\small\ttfamily\def\_{\textunderscore\allowbreak}#1}%
+  \fi}
+\DeclareRobustCommand{\fpath}[1]{{\upshape\ttfamily\small\nolinkurl{#1}}}
+
+\title[Zero-Mathlib Formal Certification of Streamlined NTRU Prime]{%
+  Zero-Mathlib Formal Certification of Non-Cyclotomic Post-Quantum Rings\\
+  and Streamlined NTRU Prime}
+
+\author{Stephan Arrington}
+\address{Independent Researcher}
+\urladdr{https://github.com/steph4n-gh/tabularasa-lean}
+\date{November 30, 2026}
+
+\subjclass[2020]{Primary 94A60, 11T06; Secondary 03B35, 11R32, 68V20}
+\keywords{Streamlined NTRU Prime, post-quantum cryptography, Lean~4 formal verification, Kronecker substitution, Rabin irreducibility, Dedekind Galois certification, zero decryption failure}
+
+\begin{document}
+
+\begin{abstract}
+Streamlined NTRU Prime~\cite{bernstein2017ntruprime,bernstein2020ntruprime3} replaces cyclotomic rings with prime-degree trinomial rings $\Z[t]/(t^p - t - 1)$ to eliminate subfield towers, cyclotomic automorphisms, and decryption failures. While the ring design and zero-failure parameter bounds are classical on paper, machine-checked certification of full-scale NIST parameter sets ($p$ up to $1277$, $q$ up to $7879$) directly inside a proof-assistant kernel---without external computer-algebra oracles, without \lean{native\_decide}, and without large library dependencies---has remained an open engineering and formalization challenge.
+
+We present a standalone, zero-Mathlib Lean~4 formalization ($16{,}060$ lines across four modules; $172/172$ public theorems audited by \lean{\#guard\_msgs in \#print axioms} using at most \lean{[propext]}, with zero \lean{Classical.choice}, zero \lean{Quot.sound}, zero \lean{funext}, zero \lean{native\_decide}, and zero \lean{omega}) together with a standalone Python~3 certificate-generating CLI tool (\fpath{tools/ring-certifier/certify\_ring.py}). Our development certifies four of the six NIST Round~3 Streamlined NTRU Prime parameter sets---\texttt{sntrup653}, \texttt{sntrup761} (the OpenSSH 9.0--9.9 default~\cite{openssh2022sntrup}, still supported in 10.0+), \texttt{sntrup857}, and \texttt{sntrup1277} (NIST Category~5)---across four coupled layers:
+\begin{enumerate}
+  \item \textbf{Ring geometry and root annuli} (\fpath{NonCyclotomicRingCertifier.lean}): universal degree-$d$ Rump--SDD Schur--Cohn Bezoutian root-annulus certification, exact trinomial expansion $\|u \cdot v\|_1 \le 2 \|u\|_1 \|v\|_1$, and exact companion-inverse contraction $\NF(2) \le 3$ connecting back to our companion phase-boundary theory~\cite{arrington2026phase}.
+  \item \textbf{Prime-degree finite-field and integer irreducibility} (\fpath{PrimeDegreeIrreducibility.lean}): an elementary, zero-Mathlib proof of Rabin's prime-degree irreducibility criterion paired with a verified Kronecker-packed Frobenius engine ($B = 2^{60}$, balanced $8$-way modular reduction, Brent--Kung composition), proving $\F_q[t]/(t^p - t - 1)$ is a finite field at each set's actual NIST modulus~$q$ and $t^p - t - 1$ is monic-irreducible over $\Z[t]$.
+  \item \textbf{Constructive KeyGen and zero decryption failure} (\fpath{SntrupCorrectness.lean}): full quotient-ring laws for $\Z[t]/(t^p - t - 1)$, constructive B\'ezout invertibility of $3f \in R/q$, non-vacuity witnesses, and exact round-trip recovery for the core deterministic PKE---including the Round~3 \S2.3.4 weight-$w$ fallback check---whenever $16w + 1 \le q$.
+  \item \textbf{Dedekind $S_p$ rigidity hypotheses and closure} (\fpath{NistSpGaloisRigidity.lean}): multi-odd-cycle transposition extraction proving that a $p$-cycle and a $(2, \text{odd}, \dots, \text{odd})$ permutation generate $S_p$, Euclid's lemma and genuine square-freeness in $\F_\ell[t]$, and kernel-verified square-free prime-tail factorizations at $\ell \in \{2543, 3607, 5039, 16057\}$ for monic degree-$p$ integer trinomials, from which $\Gal(t^p - t - 1/\Q) = S_p$ follows via classical Dedekind's theorem.
+\end{enumerate}
+All Lean~4 source files, the standalone Python~3 CLI certifier, and end-to-end verification scripts are publicly available at \url{https://github.com/steph4n-gh/tabularasa-lean}.
+\end{abstract}
+
+\maketitle
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================================
+
+Structured lattice cryptography gains its practical efficiency from working in polynomial quotient rings $R = \Z[t]/(F)$ and $R/q = \F_q[t]/(F)$. Most standardized schemes use power-of-two cyclotomic polynomials $F(t) = t^{2^k} + 1$, whose rich towers of subfields and cyclic Galois automorphisms enable fast NTT multiplication~\cite{lyubashevsky2013ideal}, but also create algebraic attack surfaces exploited in subfield lattice attacks~\cite{albrecht2016subfield} and principal-ideal recovery~\cite{cramer2016recovering}.
+
+Streamlined NTRU Prime~\cite{bernstein2017ntruprime,bernstein2020ntruprime3} takes the opposite design philosophy:
+\begin{enumerate}
+  \item Choose $F(t) = t^p - t - 1$ of prime degree $p$ so that $K = \Q[t]/(F)$ has no proper intermediate subfields and---as soon as $\Gal(F/\Q) = S_p$---no non-trivial field automorphisms and no Abelian (cyclotomic) structure.
+  \item Choose a prime modulus $q$ such that $t^p - t - 1$ is irreducible over $\F_q$, making $R/q = \F_q[t]/(t^p - t - 1)$ a finite field so that every nonzero short secret key $3f$ is invertible during key generation without splitting ideals or CRT homomorphisms.
+  \item Choose weight $w$ satisfying $16w + 1 \le q$ so that the combined rounding and product noise never wraps modulo~$q$, achieving \emph{deterministic zero decryption failures} across all valid keys and honestly encrypted short plaintexts (mitigating decryption-failure reaction attacks on the core PKE).
+\end{enumerate}
+
+The OpenSSH 9.0--9.9 default post-quantum hybrid key exchange \nolinkurl{sntrup761x25519-sha512@openssh.com}~\cite{openssh2022sntrup} (succeeded as default by \nolinkurl{mlkem768x25519-sha256} in OpenSSH~10.0 while remaining supported) deployed \texttt{sntrup761} ($p=761, q=4591, w=286$) to millions of production endpoints. Yet verifying these algebraic invariants directly inside a small, self-contained proof kernel at full cryptographic scale ($p = 1277$, $q = 7879$, $\ell = 16057$) hits a steep computational wall: naive list-based polynomial multiplication over $\F_q[t]$ at degree $1277$ performs $\sim 1.6 \times 10^6$ list operations per product, which quickly exhausts proof-assistant kernel reduction budgets unless we engineer verified subquadratic arithmetic and compact certificate formats.
+
+\subsection{Origins and Connection to the Phase Boundary}
+This work grew out of our companion classification of the exact complex radius-$1/2$ phase boundary for difference-scaled magmas~\cite{arrington2026phase} (\fpath{Discovered/ExactPhaseBoundary.lean}). There, certifying that a monic integer polynomial $F \in \Z[t]$ has all complex roots strictly outside a disk $|\lambda| > r$ led to an algebraic, zero-real-analysis Schur--Cohn Bezoutian framework over arbitrary ordered square rings. Lifting that machinery to arbitrary degree~$d$ via Rump's positive-definiteness certification~\cite{rump2006verification} revealed an immediate cryptographic application: every NTRU Prime trinomial $t^p - t - 1$ ($p \ge 3$) satisfies the sharp $k^* = 2$ contraction bound $\NF(2) = \|(A_F^{-1})^2\|_1 \le 3 < 4$, and for the four covered NIST Round~3 parameter sets (\texttt{sntrup653}, \texttt{sntrup761}, \texttt{sntrup857}, \texttt{sntrup1277}) each ring sits in an ultra-tight root annulus around the unit circle and admits end-to-end algebraic certification inside the exact same minimal-axiom, zero-Mathlib Lean~4 kernel discipline.
+
+\subsection{Contributions and Explicit Trust Boundary}
+We build four standalone Lean~4 modules totaling $16{,}060$ lines (Table~\ref{tab:modules}) plus a standalone Python CLI certifier (\fpath{tools/ring-certifier/certify\_ring.py}) that generates and kernel-verifies new certificates for arbitrary custom rings and Streamlined NTRU Prime parameter tuples. Our four covered NIST Round~3 parameter sets are summarized in Table~\ref{tab:nist}.
+
+\begin{table}[t]
+\centering
+\caption{Overview of the four zero-Mathlib Lean~4 certification modules. Every public theorem is guarded by \lean{\#guard\_msgs in \#print axioms} showing strictly \lean{[propext]} or zero axioms (zero \lean{Classical.choice}, zero \lean{Quot.sound}, zero \lean{funext}, zero \lean{native\_decide}, zero \lean{omega}, zero \lean{sorry}, zero \lean{set\_option}).}
+\label{tab:modules}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Lean~4 Module & Lines & Guarded Thms & Zero-Axiom & \lean{[propext]} \\
+\midrule
+\fpath{Discovered/NonCyclotomicRingCertifier.lean} & $5{,}957$ & $46/46$ & $1$ & $45$ \\
+\fpath{Discovered/PrimeDegreeIrreducibility.lean}  & $5{,}636$ & $85/85$ & $2$ & $83$ \\
+\fpath{Discovered/SntrupCorrectness.lean}          & $2{,}114$ & $26/26$ & $2$ & $24$ \\
+\fpath{Discovered/NistSpGaloisRigidity.lean}        & $2{,}353$ & $15/15$ & $0$ & $15$ \\
+\midrule
+\textbf{Total (Parts I--VI)} & $\mathbf{16{,}060}$ & $\mathbf{172/172}$ & $\mathbf{5}$ & $\mathbf{167}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{The four NIST Round~3 Streamlined NTRU Prime parameter sets certified end-to-end in Lean~4 (out of six Round~3 sets; \texttt{sntrup953} and \texttt{sntrup1013} are not included). Every annulus bound, mod-$q$ irreducibility witness, zero-decryption-failure proof, and square-free mod-$\ell$ Dedekind factorization is kernel-verified.}
+\label{tab:nist}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Set & $(p, q, w)$ & $16w+1 \le q$ & Root Annulus $|\lambda|$ & $\ell$ & Dedekind Degrees & Excluded Root \\
+\midrule
+\texttt{sntrup653}  & $(653, 4621, 288)$  & $4609 \le 4621$ & $[0.9925, 1.0011]$ & $2543$  & $[2, 1, 3, 647]$   & $2194$ \\
+\texttt{sntrup761}  & $(761, 4591, 286)$  & $4577 \le 4591$ & $[0.9934, 1.0010]$ & $3607$  & $[2, 1, 7, 751]$   & $734$ \\
+\texttt{sntrup857}  & $(857, 5167, 322)$  & $5153 \le 5167$ & $[0.9940, 1.0009]$ & $5039$  & $[2, 3, 13, 839]$  & none \\
+\texttt{sntrup1277} & $(1277, 7879, 492)$ & $7873 \le 7879$ & $[0.9957, 1.0006]$ & $16057$ & $[2, 1, 43, 1231]$ & $15839$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\medskip
+\noindent\textbf{Explicit Trust and Scope Boundary.}
+Precision about what the Lean~4 kernel proves versus what rests on external classical theorems is central to trustworthy formal verification:
+\begin{itemize}
+  \item \textbf{Parameter coverage:} NIST Round~3 specified six Streamlined NTRU Prime parameter sets (\texttt{sntrup653}, \texttt{761}, \texttt{857}, \texttt{953}, \texttt{1013}, \texttt{1277})~\cite{bernstein2020ntruprime3}. We formally certify four of the six (\texttt{653}, \texttt{761}, \texttt{857}, \texttt{1277}), including the OpenSSH 9.0--9.9 default and the Category~5 maximum; \texttt{sntrup953} and \texttt{sntrup1013} are not included in the compiled modules, though the same architecture directly supports them.
+  \item \textbf{Dedekind's theorem and Galois theory (external classical bridge):} Lean formally verifies all integer-polynomial, finite-field, and permutation-group hypotheses in \lean{DedekindOddSplitCertificate}: primality of $p, q, \ell$; integer monicity (\lean{monic\_F}) and exact degree $p$ (\lean{deg\_F}); irreducibility of $F \bmod q$ and monic $\Z[t]$-irreducibility; square-free factorization $F \bmod \ell = g_2 \prod f_i$ with $\deg g_2 = 2$, $\deg f_i$ odd, pairwise distinctness, and $\forall P \text{ irred}, P^2 \nmid (F \bmod \ell)$; and the finite-group theorem that any subgroup $H \le S_p$ containing a $p$-cycle and a $(2, \text{odd}, \dots, \text{odd})$ permutation equals $S_p$, alongside non-commutativity of $S_p$, self-normalization of point stabilizers $S_{p-1} \le S_p$, and primality of $p$. Lean does \emph{not} define $\Gal(F/\Q)$, splitting fields, discriminants, or Frobenius automorphisms. Deducing $\Gal(F/\Q) = S_p$, trivial $\Aut(\Q[t]/(F)/\Q)$, zero proper intermediate subfields, and non-cyclotomicity applies classical Dedekind's theorem~\cite{cox2012galois}, the Fundamental Theorem of Galois Theory, the Tower Law, and the Kronecker--Weber theorem externally.
+  \item \textbf{Core deterministic PKE versus full KEM:} \fpath{Discovered/SntrupCorrectness.lean} formalizes the algebraic core deterministic public-key encryption primitive of Streamlined NTRU Prime, including exact coefficient-ring arithmetic, constructive invertibility of $3f \in R/q$, rounding encryption, and Round~3 \S2.3.4 decryption with the exact weight-$w$ fallback polynomial. Invertibility of $g \in R/3$ (\lean{IsUnitMod3}) is taken as a hypothesis matching KeyGen rejection sampling. The outer Fujisaki--Okamoto KEM transform (SHA-512 hashing, confirmation hash, byte serialization, and implicit rejection) is outside the scope of this formalization.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.65cm and 0.45cm,
+  box/.style={draw=blue!45!black, fill=blue!4, rounded corners=3pt, minimum width=3.9cm, minimum height=1.05cm, align=center, font=\scriptsize},
+  ext/.style={draw=teal!60!black, dashed, fill=teal!5, rounded corners=3pt, minimum width=3.9cm, minimum height=0.95cm, align=center, font=\scriptsize},
+  arr/.style={-{Stealth[length=4.5pt]}, thick, draw=blue!45!black},
+  earr/.style={-{Stealth[length=4.5pt]}, thick, dashed, draw=teal!60!black}
+]
+  \node[box] (epb) {\textbf{ExactPhaseBoundary}\\Ordered square rings,\\companion $A_F$, $\NF(k)$};
+  \node[box, right=of epb] (ncr) {\textbf{NonCyclotomicRingCertifier}\\Rump--SDD Schur--Cohn,\\$\|uv\|_1 \le 2\|u\|_1\|v\|_1$, $\NF(2)\le 3$};
+  \node[box, right=of ncr] (pdi) {\textbf{PrimeDegreeIrreducibility}\\Rabin prime-degree test,\\Kronecker $2^{60}$ Frobenius};
+
+  \node[box, below=0.85cm of ncr] (snt) {\textbf{SntrupCorrectness}\\KeyGen B\'ezout $(3f)^{-1}$,\\Round~3 \S2.3.4 core PKE,\\$0$ decryption failures};
+  \node[box, below=0.85cm of pdi] (gal) {\textbf{NistSpGaloisRigidity}\\Square-free Dedekind split,\\multi-odd-cycle $\Rightarrow S_p$,\\$\ell \in \{2543,3607,5039,16057\}$};
+  \node[ext, below=0.85cm of epb] (cli) {\textbf{CLI Ring Certifier}\\\fpath{certify\_ring.py}\\Custom rings \& $(p,q,w)$\\$\to$ Lean~4 kernel check};
+
+  \node[ext, below=0.7cm of gal, minimum width=4.6cm] (ded) {\textbf{External Classical Bridge}\\Dedekind + Galois Theory + Kronecker--Weber\\$\implies \Gal(F/\Q)=S_p,\; \Aut(K/\Q)=\{1\}$};
+
+  \draw[arr] (epb) -- (ncr);
+  \draw[arr] (ncr) -- (pdi);
+  \draw[arr] (pdi) -- (snt);
+  \draw[arr] (pdi) -- (gal);
+  \draw[arr] (ncr) -- (snt);
+  \draw[earr] (cli) -- (ncr);
+  \draw[earr] (cli) -- (snt);
+  \draw[earr] (gal) -- (ded);
+\end{tikzpicture}
+\caption{Architecture of the certification stack. Solid boxes are zero-Mathlib Lean~4 modules kernel-checked under \lean{lake build --wfail}; dashed boxes denote the external CLI generator and the explicitly separated classical Dedekind/Galois deduction.}
+\label{fig:arch}
+\end{figure}
+
+% ============================================================================
+\section{Ring Geometry: Universal Schur--Cohn Bezoutian and Trinomial Expansion}
+\label{sec:geometry}
+% ============================================================================
+
+To bound the complex roots of an arbitrary polynomial $F(t) = \sum_{j=0}^{d} c_j t^j \in \Z[t]$ without floating-point arithmetic, real numbers, or \lean{Classical.choice}, the module \fpath{Discovered/NonCyclotomicRingCertifier.lean} generalizes our degree-$3$ Bezoutian Lyapunov machinery~\cite{arrington2026phase} to arbitrary degree~$d$ over any pointed ordered square ring $(K, R)$ ($-1 \notin R.P$); the three general root-bound theorems below additionally assume cone antisymmetry ($x, -x \in R.P \implies x = 0$), whereas the two Lyapunov identities and the four explicit NIST trinomial annuli of Theorem~\ref{thm:trinom-geom}(3) do not.
+
+\subsection{Universal Degree-\texorpdfstring{$d$}{d} Rump--SDD Schur--Cohn Certification}
+Given an integer polynomial $F(t) = \sum_{j=0}^{d} c_j t^j \in \Z[t]$ of degree $d \ge 1$ and a rational radius $r = a/b$ ($a, b \in \N_{>0}$), define the integer rescaled polynomial $P := \lean{scaleZPoly}\; F\; d\; a\; b$ with coefficients $p_j = c_j a^j b^{d-j}$ ($0 \le j \le d$). On $R[i] = K \times K$ equipped with squared norm $N(u_1, u_2) := u_1^2 + u_2^2$ and real inner product $\langle (u_1, u_2), (v_1, v_2) \rangle := u_1 v_1 + u_2 v_2$, its symmetric Schur--Cohn Bezoutian matrix $B(P) \in \Z^{d \times d}$ (\lean{schurMatrixEntry}) is given entrywise by
+\begin{equation}\label{eq:bezoutian}
+  B_{i,j} \;=\; \sum_{m=0}^{\min(i,j)} \bigl(p_{d-i+m} p_{d-j+m} - p_{i-m} p_{j-m}\bigr) \qquad (0 \le i, j < d),
+\end{equation}
+and defines the Hermitian quadratic form (\lean{schurQComplex})
+\[
+  Q_P^{\C}(y) \;:=\; \sum_{k=0}^{d-1} \bigl(N(f_k(y)) - N(g_k(y))\bigr) \;=\; \sum_{i,j=0}^{d-1} B_{i,j} \langle y_i, y_j \rangle,
+\]
+where $f_k(y) := \sum_{j=0}^{d-1-k} p_{d-j} y_{k+j}$ (\lean{schurFComplex}) and $g_k(y) := \sum_{j=0}^{d-1-k} p_j y_{k+j}$ (\lean{schurGComplex}). We prove two universal identities in zero-Mathlib Lean~4 for every ordered square ring $(K, R)$ and every $d \ge 1$:
+\begin{enumerate}
+  \item \textbf{Complex Schur--Cohn Lyapunov Identity (\lean{universal\_schurCohn\_lyapunov\_complex}):}
+  For every vector $y : \N \to R[i]$, companion shift $y' := \lean{schurStepComplex}\; R\; d\; p\; y$, and $z := -g_0(y)$,
+  \[
+    p_d^2\, Q_P^{\C}(y) - Q_P^{\C}(y') \;=\; N\bigl(p_d f_0(y) + p_0 z\bigr) \;\in\; R.P.
+  \]
+  \item \textbf{Unit-Circle Vanishing Identity (\lean{universal\_schurCohn\_unit\_circle\_vanish}):}
+  For any root $\lambda \in R[i]$ of $P$ with $N(\lambda) = 1$, $Q_P^{\C}(k \mapsto \lambda^k) = 0$ identically (closing the boundary case $|\lambda| = 1$ where the Lyapunov identity alone collapses).
+\end{enumerate}
+
+To certify positivity of $Q_P^{\C}$ purely in exact integer arithmetic without inverting any matrix, we formalize Rump-style residual diagonal-dominance checks~\cite{rump2006verification}: given a positive integer scale $D \ge 1$ and an untrusted integer approximate Cholesky factor $L \in \Z^{d \times d}$ of $D \cdot B(P)$, define the exact integer residual and row diagonal-dominance margins
+\[
+  R_{i,j} \;:=\; D \cdot B_{i,j} - \sum_{r=0}^{d-1} L_{r,i} L_{r,j}, \qquad
+  m_i \;:=\; R_{i,i} - \sum_{\substack{0 \le j < d \\ j \ne i}} |R_{i,j}|
+\]
+(\lean{rumpResidual} and \lean{rumpMargin}). By a pure-ring sum-of-squares decomposition (\lean{rumpSDD\_quadratic\_lower\_bound}, lifted to $R[i]$ in \lean{rumpSDD\_complex\_lower\_bound}),
+\[
+  D \cdot Q_P^{\C}(y) - \sum_{i=0}^{d-1} m_i N(y_i) \;\in\; R.P \qquad \text{for every } y : \N \to R[i].
+\]
+For the upper bound, assuming $c_d \ne 0$ and cone antisymmetry, checking $D \ge 1$, $m_i \ge 0$ for all $0 \le i < d$, and $m_0 \ge 1$ (\lean{checkRumpSDD}) implies $D \cdot Q_P^{\C}(y) \ge N(y_0)$ directly---without requiring invertibility of $L$ or strict positivity of $m_i$ for $i > 0$---and combining this bound with the Lyapunov and unit-circle identities proves strict root clearance $|\lambda| < a/b$ (\lean{schurCohn\_root\_upper\_bound\_of\_rumpSDD}). For the lower bound, assuming $c_0 \ne 0$ and cone antisymmetry, applying the stronger uniform check \lean{checkRumpSDDMin} ($D \ge 1$ and $m_i \ge 1$ for every $0 \le i < d$, ensuring in particular $m_{d-1} \ge 1$ on the division-free reversed eigenvector) to the reversed scaled polynomial \lean{revScaleZPoly} proves $|\lambda| > a_{\mathrm{lo}}/b_{\mathrm{lo}}$ (\lean{schurCohn\_root\_lower\_bound\_of\_rumpSDD}). Both halves are bundled as the two-sided annulus theorem \lean{schurCohn\_root\_annulus\_of\_rumpSDD}.
+
+\subsection{Exact Trinomial Geometry for Prime Degrees \texorpdfstring{$p \ge 3$}{p >= 3}}
+For the NTRU Prime trinomial $F_p(t) = t^p - t - 1$ ($p \ge 3$), the identity $t^p = t + 1$ yields two uniform structural bounds for all $p \ge 3$, together with explicit root annuli for the four covered NIST parameter sets:
+
+\begin{theorem}[Trinomial Multiplication Expansion, $k^*=2$ Contraction, and NIST Annuli]
+\label{thm:trinom-geom}
+The following structural bounds hold:
+\begin{enumerate}
+  \item For every $p \ge 3$ and all $u, v \in R = \Z[t]/(t^p - t - 1)$ represented by coefficient functions on $\{0, \dots, p-1\}$, the exact trinomial product
+  \begin{equation}\label{eq:trinom-mul}
+    (u \cdot v)_k \;=\; c_k + c_{p+k} + \mathbf{1}_{k > 0}\, c_{p+k-1}, \qquad c_m := \sum_{\substack{0 \le i < p \\ 0 \le m - i < p}} u_i v_{m-i},
+  \end{equation}
+  satisfies $\|u \cdot v\|_1 \le 2 \|u\|_1 \|v\|_1$ (\lean{trinomial\_ring\_mul\_l1\_bound}) and $\|u \cdot v\|_\infty \le 2 \|u\|_1 \|v\|_\infty$ (\lean{trinomial\_ring\_mul\_linf\_bound}).
+  \item For every $p \ge 3$, the companion inverse $A_{F_p}^{-1}$ satisfies $\|(A_{F_p}^{-1})^2\|_1 \le 3 < 2^2$ (\lean{ntruPrime\_exact\_contraction\_k2}), placing every NTRU Prime ring strictly inside the radius-$1/2$ phase boundary of~\cite{arrington2026phase}.
+  \item For each of the four covered NIST parameter sets ($p \in \{653, 761, 857, 1277\}$), every root $\lambda \in R[i]$ of $t^p - t - 1$ satisfies the sharp annulus bounds in Table~\ref{tab:nist} (\lean{sntrup653\_certified}, \lean{sntrup761\_certified}, \lean{sntrup857\_certified}, \lean{sntrup1277\_certified}), derived via weighted Cauchy--Schwarz and binary powering (\lean{binPow}) in milliseconds without forming a $p \times p$ Bezoutian matrix.
+\end{enumerate}
+\end{theorem}
+
+The $\ell_\infty$ expansion bound $\|u \cdot v\|_\infty \le 2 \|u\|_1 \|v\|_\infty$ in Theorem~\ref{thm:trinom-geom}(1) is the exact quantitative engine behind deterministic zero decryption failure in Section~\ref{sec:sntrup}.
+
+% ============================================================================
+\section{Kronecker-Packed Frobenius Verification of Prime-Degree Irreducibility}
+\label{sec:irred}
+% ============================================================================
+
+Proving that $R/q = \F_q[t]/(t^p - t - 1)$ is a finite field requires certifying that $F_p(t) = t^p - t - 1$ is irreducible over $\F_q$. Because $p$ is prime, Rabin's irreducibility test~\cite{rabin1980probabilistic} collapses to its simplest possible form:
+
+\begin{theorem}[Prime-Degree Rabin Criterion, \lean{fpIsIrred\_of\_rabin\_prime}]
+\label{thm:rabin-prime}
+Let $q$ and $p$ be primes and let $f \in \F_q[t]$ be monic of degree~$p$. Suppose:
+\begin{enumerate}
+  \item $f$ has no roots in $\F_q$: $\forall a \in \{0, \dots, q-1\},\; f(a) \not\equiv 0 \pmod q$; and
+  \item $t^{q^p} \equiv t \pmod{f(t)}$ in $\F_q[t]$.
+\end{enumerate}
+Then $f$ is irreducible over $\F_q$. Moreover, if $F \in \Z[t]$ is monic with $F \bmod q = f$, then $F$ has no non-trivial monic factorization $A B = F$ in $\Z[t]$ (\lean{int\_monic\_irred\_of\_rabin\_prime}).
+\end{theorem}
+
+\begin{proof}[Proof outline in Lean~4]
+Suppose for contradiction that $f = g h$ with monic $g \in \F_q[t]$ irreducible of degree $1 \le d < p$. Since $f$ has no roots in $\F_q$, we have $d \ge 2$. By the elementary Frobenius identity $(A + B)^q \equiv A^q + B^q \pmod q$ (\lean{pmPow\_add\_prime}) and Fermat's Little Theorem in the finite field $\F_q[t]/(g)$ of size $q^d$ (\lean{fp\_field\_fermat}, proved directly without Mathlib via a finite permutation/product argument on the $q^d - 1$ nonzero residues), we have $t^{q^d} \equiv t \pmod g$. By hypothesis (2) and $g \mid f$, we also have $t^{q^p} \equiv t \pmod g$. Since $p$ is prime and $1 < d < p$, choosing $m, k \in \N$ with $m d = k p + 1$ and iterating $t \mapsto t^{q^d}$ yields $t^{q^1} \equiv t \pmod g$. Thus $g(t) \mid (t^q - t) = \prod_{a \in \F_q} (t - a)$, forcing $g$ to have a root in $\F_q$---contradicting~(1).
+\end{proof}
+
+\subsection{Why Naive List Arithmetic Fails at \texorpdfstring{$p = 1277$}{p = 1277}, and Kronecker Substitution}
+Lean~4's kernel reduces arbitrary-precision natural numbers (\lean{Nat}) using GMP's native C implementation (Karatsuba, Toom--Cook, and Sch\"onhage--Strassen FFT multiplication), whereas linked-list polynomial arithmetic (\lean{List Nat}) executes in pure interpreted reduction with $O(p^2)$ structural overhead. We exploit this asymmetry via \emph{verified Kronecker substitution}:
+
+\begin{definition}[Kronecker Packing at Base $B = 2^{60}$]
+Fix \lean{KBase} $= 2^{60}$. A polynomial $P(t) = \sum_{j=0}^{n-1} c_j t^j$ with $0 \le c_j < q$ is packed into the single natural number
+\[
+  \mathrm{pack}(P) \;=\; \sum_{j=0}^{n-1} c_j B^j \;\in\; \N,
+\]
+with decoding \lean{kronToPM q n x} extracting the $j$-th limb $\lfloor x / B^j \rfloor \bmod B$ and reducing modulo~$q$.
+\end{definition}
+
+When multiplying two degree-$< n$ polynomials with limbs $< q$, every convolution coefficient is bounded by $n (q-1)^2 < n q^2$. Whenever $n q^2 < B = 2^{60}$ (checked by the kernel via \lean{decide}), exact integer multiplication $x \cdot y \in \N$ performs the entire polynomial convolution in a \emph{single} GMP multiply with zero cross-limb carry (for instance, at $p = 1277$ and $\ell = 16057$, a single product satisfies $2 p \ell^2 \approx 6.58 \times 10^{11}$, leaving $> 10^6\times$ headroom below $2^{60} \approx 1.15 \times 10^{18}$). Across the full modular-reduction and Brent--Kung composition pipeline, \lean{ValidKronParams} enforces the stronger no-carry invariant $32 q^2 + 96 p q^3 < 2^{60}$. Even at our tightest point---$p = 1277, \ell = 16057$ in Section~\ref{sec:galois}, where $32 \ell^2 + 96 p \ell^3 \approx 5.08 \times 10^{17}$---the carry headroom against $2^{60}$ exceeds $2.27\times$ (and exceeds $19\times$ for all other moduli in Table~\ref{tab:nist}).
+
+\subsection{Verified \texorpdfstring{$8$}{8}-Way Balanced Modular Reduction and Brent--Kung Composition}
+After a single GMP multiply $x \cdot y$, reducing modulo $t^p - t - 1$ is equally fast: writing $x \cdot y = Q \cdot B^p + R$ with $R = (x \cdot y) \bmod B^p$ and $Q = \lfloor (x \cdot y) / B^p \rfloor$, the identity $t^p \equiv t + 1$ translates directly into
+\[
+  \mathrm{fold}(x \cdot y) \;=\; R + Q + B \cdot Q,
+\]
+followed by coefficient-wise reduction modulo~$q$ using a balanced binary split tree (\lean{modLimbs8}) that splits limbs into $8$-limb base blocks of width $B^8 = 2^{480}$ (\lean{modLimbs8\_sound}). To reach $t^{q^p} \bmod (t^p - t - 1)$ in only $O(\log p)$ steps instead of $p$ repeated $q$-th powers, we verify Brent--Kung modular composition~\cite{brent1978fast}: if $g(t) \equiv t^{q^a} \pmod{F_p}$ and $h(t) \equiv t^{q^b} \pmod{F_p}$, then $h(g(t)) \equiv t^{q^{a+b}} \pmod{F_p}$ (\lean{frob\_compose\_step}, \lean{kronComp8\_sound}), computed by an addition chain for $p$ using baby-step/giant-step evaluation inside GMP.
+
+Equally important for kernel scalability: the intermediate Frobenius powers along the addition chain are stored as compact $16$-bit-per-coefficient hex literals unpacked via an $O(\log p)$-depth tree (\lean{unpackTree}), and each transition step is verified by a standalone \lean{rfl} check (\lean{frobValid\_base\_fast}, \lean{frobValid\_comp\_fast}, \lean{frobValid\_pow\_q\_fast}). Note that \lean{unpackTree} is completely untrusted---its output is fed directly into the verified equality checks. For \texttt{NTRU-11} ($p=11, q=7$), even zero checkpoints suffice (\lean{ntru11\_irred\_certified}); for \texttt{sntrup653}, \texttt{sntrup761}, \texttt{sntrup857}, and \texttt{sntrup1277}, all four full-scale irreducibility certificates elaborate in $\sim 2$ minutes total in Lean~4's kernel (\lean{nist\_sntrup\_all\_four\_complete\_certified}).
+
+% ============================================================================
+\section{Constructive KeyGen and Zero Decryption Failure for Streamlined NTRU Prime}
+\label{sec:sntrup}
+% ============================================================================
+
+Building directly on the verified finite-field irreducibility of $t^p - t - 1$ over $\F_q$, \fpath{Discovered/SntrupCorrectness.lean} formalizes the algebraic core deterministic PKE of Streamlined NTRU Prime~\cite[\S2.3]{bernstein2020ntruprime3}.
+
+\subsection{Exact Ring Specification and Round~3 \S2.3.4 Decryption}
+For odd modulus $m$ ($m = q$ or $m = 3$), let $\cmod_m(x) \in [-\lfloor m/2 \rfloor, \lfloor m/2 \rfloor]$ denote the unique centered representative congruent to $x \pmod m$, and let $\Round(x) := x - \cmod_3(x)$ denote rounding to the nearest multiple of~$3$. Notice that for odd $m$ there are no tie cases, and $|\Round(x) - x| \le 1$ unconditionally (\lean{round3\_error\_le\_one}).
+
+We define the polynomial predicates directly on coefficient functions $u : \N \to \Z$ representing elements of $R = \Z[t]/(t^p - t - 1)$:
+\begin{itemize}
+  \item \lean{IsSmall p u}: $\forall i < p,\; |u_i| \le 1$.
+  \item \lean{IsShort p w u}: \lean{IsSmall p u} $\wedge\; \|u\|_1 = w$ (exact Hamming weight~$w$).
+  \item \lean{IsUnitMod3 p g v}: $v \cdot g \equiv 1 \pmod{t^p - t - 1, 3}$ (assumed as in KeyGen rejection sampling).
+  \item \lean{IsPubKey p q f g h}: $(3f) \cdot h \equiv g \pmod{t^p - t - 1, q}$.
+\end{itemize}
+We prove from scratch that \lean{trinomialMul} makes $R$ a commutative associative ring with identity (commutativity, left/right distributivity, scalar compatibility, unit laws, and \lean{trinomialMul\_assoc}).
+
+Encryption and Round~3 \S2.3.4 decryption are defined directly as:
+\begin{align*}
+  \lean{sntrupEncrypt}(h, r)_k &\;:=\; \Round\bigl(\cmod_q((h \cdot r)_k)\bigr), \\
+  \lean{sntrupEncryptModQ}(h, r)_k &\;:=\; \cmod_q\bigl(\lean{sntrupEncrypt}(h, r)_k\bigr), \\
+  \lean{sntrupDecryptRaw}(f, v, c)_k &\;:=\; \cmod_3\Bigl(\bigl(v \cdot \cmod_q(3 f \cdot c)\bigr)_k\Bigr), \\
+  \lean{sntrupDecrypt}(p, q, w, f, v, c) &\;:=\; \begin{cases}
+    r' & \text{if } \|r'\|_1 = w, \\
+    \lean{sntrupFallbackShort}\; w & \text{otherwise,}
+  \end{cases}
+\end{align*}
+where $r' = \lean{sntrupDecryptRaw}(f, v, c)$ and $\lean{sntrupFallbackShort}\; w$ is the fixed weight-$w$ vector $(1, \dots, 1, 0, \dots, 0)$ prescribed by Round~3 \S2.3.4~\cite{bernstein2020ntruprime3}. Because $\cmod_3$ always maps into $\{-1, 0, 1\}$, $\|r'\|_1$ equals the exact Hamming weight of $r'$. We explicitly prove both that $\lean{sntrupFallbackShort}\; w$ is \lean{IsShort p w} (\lean{sntrupFallbackShort\_isShort}) and that decrypting the valid rounded ciphertext $c = 0$ (when $w \ge 1$) triggers the exact fallback (\lean{sntrup\_decrypt\_zero\_fallback}). Note also that for all four NIST parameter sets we have $q \equiv 1 \pmod 6$, so $\cmod_q$ leaves every rounded ciphertext coefficient unchanged and \lean{sntrupEncryptModQ} coincides pointwise with \lean{sntrupEncrypt}.
+
+\subsection{Constructive KeyGen Invertibility and Zero Decryption Failure}
+
+\begin{theorem}[Constructive KeyGen and Zero Decryption Failure, \lean{sntrup\_zero\_decryption\_failure}]
+\label{thm:sntrup-zero-fail}
+Let $(p, q, w)$ satisfy $p \ge 3$, $q \ge 5$ prime, $1 \le w$, $16w + 1 \le q$, and $t^p - t - 1$ irreducible over $\F_q$. Then:
+\begin{enumerate}
+  \item \textbf{Constructive KeyGen Invertibility (\lean{sntrup\_pubkey\_exists}):} For every \lean{IsShort p w f} and \lean{IsSmall p g}, there exists a centered public key $h$ with $|h_k| \le \lfloor q/2 \rfloor$ satisfying $3 f h \equiv g \pmod{t^p - t - 1, q}$.
+  \item \textbf{Exact Deterministic Decryption (\lean{sntrup\_decrypt\_exact\_of\_small\_err}):} For every valid $(f, g, v, h)$ and every short plaintext \lean{IsShort p w r}, both \lean{sntrupEncrypt} and \lean{sntrupEncryptModQ} decrypt back to $r$ identically:
+  \[
+    \forall k < p,\qquad \lean{sntrupDecrypt}(p, q, w, f, v, c)_k \;=\; r_k.
+  \]
+  \item \textbf{Non-Vacuity (\lean{sntrup\_hypotheses\_inhabited}):} Whenever $w \le p$, the key, public-key, and plaintext hypotheses are jointly satisfiable (explicitly witnessed by $f = r = \lean{sntrupFallbackShort}\; w$, $g = v = 1$, and $h$ from~(1)); combined with $16w + 1 \le q$ this proves non-vacuity of~(2).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For~(1), since $\|f\|_1 = w \ge 1$ and $f$ is small, some coefficient $f_{k_0} = \pm 1$. Because $q \ge 5$ is prime, $3 f_{k_0} \not\equiv 0 \pmod q$, so the polynomial $F_3 = (3f) \bmod q$ is nonzero of degree $< p$. Since $t^p - t - 1$ is irreducible of degree $p$ over $\F_q$, $(t^p - t - 1) \nmid F_3$; our constructive Euclidean B\'ezout algorithm in $\F_q[t]$ (\lean{fpBezout\_of\_irred}) produces $U, V$ with $U F_3 + V(t^p - t - 1) = 1$, and folding $U \cdot (g \bmod q)$ modulo $t^p - t - 1$ and centering mod~$q$ yields~$h$.
+
+For~(2), write $c \equiv h \cdot r + m \pmod q$ where $m_k = \Round(\cmod_q((h \cdot r)_k)) - \cmod_q((h \cdot r)_k)$ satisfies $|m_k| \le 1$ (\lean{IsSmall p m}). By associativity of \lean{trinomialMul} and $3 f h \equiv g \pmod q$,
+\[
+  3 f c \;\equiv\; (3 f h) r + 3 f m \;\equiv\; g r + 3 f m \pmod{t^p - t - 1, q}.
+\]
+Let $e := g r + 3 f m \in R$. Applying Theorem~\ref{thm:trinom-geom}(1) twice gives, for every $j < p$,
+\[
+  |e_j| \;\le\; |(g r)_j| + 3|(f m)_j| \;\le\; 2 \|r\|_1 \|g\|_\infty + 3 \cdot 2 \|f\|_1 \|m\|_\infty \;\le\; 2w + 6w \;=\; 8w.
+\]
+Because $q$ is odd and $16w + 1 \le q$, we have $8w \le (q-1)/2 = \lfloor q/2 \rfloor$. Hence $\cmod_q(3 f c)$ recovers $e$ \emph{exactly over $\Z$} with zero wraparound (\lean{centerMod\_eq\_of\_zModEq\_bound}). Reducing modulo~$3$ kills $3 f m$, leaving $e \equiv g r \pmod 3$; multiplying by $v$ gives $v e \equiv (v g) r \equiv r \pmod 3$. Since $|r_k| \le 1 = \lfloor 3/2 \rfloor$, $\cmod_3(v e) = r$ identically, so $\|r'\|_1 = \|r\|_1 = w$, passing the Round~3 \S2.3.4 weight check and returning~$r$.
+\end{proof}
+
+Instantiating Theorem~\ref{thm:sntrup-zero-fail} with our four kernel-verified irreducibility certificates yields the individual theorems \lean{sntrup653\_zero\_decryption\_failure}, \lean{sntrup761\_zero\_decryption\_failure}, \lean{sntrup857\_zero\_decryption\_failure}, and \lean{sntrup1277\_zero\_decryption\_failure}, together with the unified theorem \lean{nist\_sntrup\_all\_four\_zero\_decryption\_failure} and the explicit non-vacuity witnesses \lean{nist\_sntrup\_all\_four\_hypotheses\_inhabited}.
+
+% ============================================================================
+\section{Dedekind \texorpdfstring{$S_p$}{Sp} Galois Rigidity for Four NIST Rings}
+\label{sec:galois}
+% ============================================================================
+
+Mod-$q$ irreducibility alone certifies that $t^p - t - 1$ is irreducible over $\Q$ and that $\Q[t]/(t^p - t - 1)$ has no proper subfields (since $p$ is prime), but it does not by itself exclude smaller transitive subgroups of $S_p$ such as cyclic or Frobenius groups. To rule out all Abelian (cyclotomic) structure and non-trivial field automorphisms, one certifies the full symmetric group $\Gal(t^p - t - 1/\Q) = S_p$.
+
+\subsection{Why Prime-Tail \texorpdfstring{$(2, \text{odd}, \dots, \text{odd})$}{(2, odd, ..., odd)} Splits Beat \texorpdfstring{$(2, p-2)$}{(2, p-2)} Splits}
+A classical recipe for proving $\Gal(F/\Q) = S_p$ at prime degree~$p$ finds a prime $\ell$ where $F \bmod \ell$ factors into an irreducible quadratic and a single irreducible of degree $p-2$ (giving a $(2, p-2)$ cycle type). For large primes ($p = 653, 761, 857, 1277$), requiring the remaining degree-$(p-2)$ factor to be irreducible forces searching much larger primes $\ell$, and when $p-2$ is composite (e.g.\ $855 = 3^2 \cdot 5 \cdot 19$ or $1275 = 3 \cdot 5^2 \cdot 17$) Rabin's irreducibility test on the degree-$(p-2)$ factor would require verifying GCDs against all prime divisors of $p-2$.
+
+Instead, we generalize the permutation closure theorem to \emph{arbitrary multi-odd-cycle splits} $(2, d_1, \dots, d_k)$ with every $d_i$ odd, and specifically select primes $\ell$ where every odd factor has degree $1$ or a prime (degrees $1, 3, 7, 13, 43, 647, 751, 839, 1231$ in Table~\ref{tab:nist})! This gives two decisive advantages: (i) primes $\ell$ appear early ($\ell \le 16057$ even at $p = 1277$), and (ii) every factor is certified with zero GCD computations---linear factors immediately by degree (\lean{fpIsIrred\_deg1}), quadratic and cubic factors by direct root exclusion, and every prime-degree factor of degree $r \ge 5$ by our prime-degree Rabin criterion!
+
+\begin{theorem}[Multi-Odd-Cycle $S_p$ Closure, \lean{perm\_pcycle\_and\_two\_odd\_cycles\_generate\_Sp}]
+\label{thm:sp-closure}
+Let $p \ge 3$ be prime and $H \le S_p$ a subgroup containing:
+\begin{enumerate}
+  \item a $p$-cycle $\sigma \in H$, and
+  \item a permutation $\tau \in H$ swapping two distinct points $a \ne b$ and having an odd orbit period $d_x$ ($\tau^{d_x}(x) = x$, $d_x$ odd) on every $x \notin \{a, b\}$.
+\end{enumerate}
+Then $H = S_p$.
+\end{theorem}
+
+\begin{proof}[Proof outline]
+Let $M := \prod_{x \notin \{a, b\}} d_x$ (constructed constructively by folding over \lean{Fin p} without \lean{Classical.choice}). Since every $d_x$ is odd, $M$ is odd; therefore $\tau^M(a) = b$, $\tau^M(b) = a$, and $\tau^M(x) = x$ for every $x \notin \{a, b\}$ (\lean{perm\_two\_odd\_cycles\_yields\_transposition}). Thus $\tau^M = (a\;\;b) \in H$ is a pure transposition, and a $p$-cycle together with a transposition generates all of $S_p$ (\lean{perm\_pcycle\_and\_transposition\_generate\_Sp}).
+\end{proof}
+
+\subsection{Genuine Square-Freeness and Monicity in \texorpdfstring{\lean{DedekindOddSplitCertificate}}{DedekindOddSplitCertificate}}
+To apply Dedekind's theorem~\cite{cox2012galois} rigorously to a polynomial $F \in \Z[t]$ at primes $q$ and $\ell$, three subtle conditions must not be skipped:
+\begin{enumerate}
+  \item \textbf{Integer monicity and exact degree~$p$:} If \lean{DedekindOddSplitCertificate} checked only modular reductions $F \bmod q$ and $F \bmod \ell$ without pinning down $F$ over $\Z[t]$, a reducible higher-degree polynomial such as $F(t) = (10t^4 + 1)^2 (t^3 - t - 1)$ would reduce to $t^3 - t - 1$ modulo both $q = 2$ and $\ell = 5$ while having degree $11$, discriminant $0$, and Galois group not equal to $S_3$! Our structure \lean{DedekindOddSplitCertificate} explicitly enforces \lean{monic\_F : zPolyIsMonic F} and \lean{deg\_F : F.length = p + 1}, completely ruling out degree-dropping and non-monic counterexamples.
+  \item \textbf{Genuine square-freeness mod~$\ell$:} Rather than assuming $\ell \nmid \disc(F)$, we prove Euclid's lemma in $\F_\ell[t]$ (\lean{fp\_irred\_dvd\_mul}), pairwise coprimality of distinct monic irreducibles (\lean{coprime\_of\_distinct\_irred}), and derive unconditionally from pairwise distinctness of the irreducible factors that
+  \[
+    \forall P \in \F_\ell[t],\quad \lean{fpIsIrred}\;\ell\; P \;\implies\; \neg\bigl(P^2 \mid (F \bmod \ell)\bigr)
+  \]
+  (\lean{square\_free\_of\_distinct\_irred\_prod}), which classically implies $\ell \nmid \disc(F)$.
+  \item \textbf{Factor irreducibility via Kronecker quotients and $O(\log p)$ root checks:} For each prime-degree factor $h \mid (t^p - t - 1) \bmod \ell$ of degree $r \in \{7, 13, 43, 647, 751, 839, 1231\}$, we certify $t^{\ell^r} \bmod (t^p - t - 1) = Q \cdot h + t$ via a single verified no-carry Kronecker product (\lean{kronAddKBase\_mul\_sound}), hence $t^{\ell^r} \equiv t \pmod h$ (\lean{fpIsIrred\_factor\_of\_trinom\_frob}). To certify that $g_2$ and each non-linear odd factor $h$ ($\deg h \ge 3$) have no roots in $\F_\ell$ (linear factors are irreducible directly by \lean{fpIsIrred\_deg1}), we handle the two cases separately: for \texttt{sntrup857} (which has no root modulo~$5039$), Lean verifies directly across $[0, \ell)$ that $t^p - t - 1$ is rootless (\lean{checkNoRootTrinom\_sound}) and transfers rootlessness to every factor by divisibility (\lean{no\_root\_of\_dvd\_all}); for \texttt{sntrup653}, \texttt{sntrup761}, and \texttt{sntrup1277}, Lean verifies across $[0, \ell)$ (split into two half-range checks for \texttt{sntrup1277}) that $t^p - t - 1$ has no root other than the known linear root $r_0$ (\lean{checkTrinomRootsExcept}, which fails closed for $p \ge 4096$), and evaluates each non-linear factor at $r_0$ in $O(\log p)$ tree depth (\lean{kronEvalTree\_sound}) to prove $h(r_0) \ne 0$.
+\end{enumerate}
+
+\begin{theorem}[Certified Dedekind $S_p$ Hypotheses for Four NIST Rings, \lean{nist\_sntrup\_all\_four\_Sp\_galois\_certified}]
+\label{thm:nist-galois}
+For each of \texttt{sntrup653}, \texttt{sntrup761}, \texttt{sntrup857}, and \texttt{sntrup1277}, Lean~4's kernel verifies \lean{DedekindOddSplitCertificate} with the exact moduli $\ell$ and square-free factor degrees listed in Table~\ref{tab:nist}. Consequently, by classical Dedekind's theorem, the Fundamental Theorem of Galois Theory, the Tower Law, and the Kronecker--Weber theorem (applied externally to the certified hypotheses), each polynomial $t^p - t - 1$ has full symmetric Galois group $\Gal(t^p - t - 1/\Q) = S_p$, trivial automorphism group $\Aut(\Q[t]/(t^p - t - 1)/\Q) = \{1\}$, zero proper intermediate subfields, and no cyclotomic realization.
+\end{theorem}
+
+% ============================================================================
+\section{Standalone CLI Ring Certifier and Reproduction Benchmarks}
+\label{sec:cli}
+% ============================================================================
+
+To make this certification machinery immediately reusable for new post-quantum ring proposals, we ship a standalone zero-dependency Python~3 tool \fpath{tools/ring-certifier/certify\_ring.py} that synthesizes self-contained Lean~4 certificate files and optionally invokes \lean{lake env lean} to kernel-verify them on the spot. It supports two modes:
+\begin{enumerate}
+  \item \textbf{Monic integer polynomials of degree $d \ge 2$ with $c_0 \ne 0$} (\texttt{--poly} with required \texttt{--out} and optional \texttt{--with-galois} and \texttt{--verify}): runs a bounded heuristic search over rational annulus radii ($b \in \{100, 200, 500, 1000\}$, candidate lower radii $\ge 10^{-3}$) and Rump--SDD Schur--Cohn Cholesky witnesses $(L_{\mathrm{lo}}, L_{\mathrm{hi}})$ (failing closed with a nonzero exit code if the input violates $d \ge 2$, monicity, or $c_0 \ne 0$, or if the search window or Cholesky conditioning is exceeded). When \texttt{--with-galois} is passed at prime degree~$d$, the CLI searches primes below~$500$ for the smallest irreducibility modulus~$q$ and (for odd prime~$d$) $(2, d-2)$ splitting prime~$\ell$, emitting an irreducibility theorem when $d \le 7$ and $q \le 11$ (including $d = 2$ when $q \le 11$) and additionally \lean{DedekindSpCertificate} when $\ell \le 11$; otherwise (non-prime~$d$, $d > 7$, or smallest $q > 11$) only the annulus theorem is emitted. Every emitted public theorem is guarded with \lean{\#guard\_msgs in \#print axioms}, and Lean kernel-verifies the file when \texttt{--verify} is passed.
+  \item \textbf{Prime-degree NTRU Prime trinomials} (\texttt{--trinomial p q} with required \texttt{--out} and optional \texttt{--sntrup-w w} and \texttt{--verify}, for primes $3 \le p < 4096$ and $q < 2^{14}$ satisfying $32 q^2 + 96 p q^3 < 2^{60}$ where $t^p - t - 1$ is irreducible over $\F_q$; reducible pairs exit nonzero): computes the Frobenius addition-chain checkpoints in Python, packs them into compact $16$-bit-per-coefficient hex literals for Lean's verified Kronecker-packed Frobenius checker, emits a complete Lean~4 certificate proving $\F_q$-irreducibility, monic $\Z[t]$-irreducibility, exact root annulus, expansion $\le 2$, $k^* = 2$ contraction, and---when \texttt{--sntrup-w} satisfies $1 \le w \le p$ and $16w + 1 \le q$---deterministic zero decryption failure (\lean{sntrup\_zero\_decryption\_failure}), and kernel-verifies it when \texttt{--verify} is passed.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Measured Lean~4 kernel verification times on Apple Silicon (\texttt{leanprover/lean4:v4.36.0}, \texttt{lake build --wfail}, zero warnings). Each CLI invocation additionally requires \texttt{--out <path>} (omitted from the table rows for width).}
+\label{tab:bench}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llc@{}}
+\toprule
+Target / CLI Invocation (with \texttt{--out <path>}) & Certified Properties & Wall Time \\
+\midrule
+\texttt{certify\_ring.py --poly=-1,0,-1,0,0,1 --with-galois --verify} & Annulus, $\F_q$/$\Z[t]$-irred, Dedekind $S_5$ & $\approx 0.5\text{ s}$ \\
+\texttt{certify\_ring.py --trinomial 23 157 --sntrup-w 9 --verify}     & $\F_{157}$-irred, geometry, $0$-fail PKE & $\approx 0.4\text{ s}$ \\
+\texttt{certify\_ring.py --trinomial 101 491 --sntrup-w 30 --verify}   & $\F_{491}$-irred, geometry, $0$-fail PKE & $\approx 1.0\text{ s}$ \\
+\midrule
+\fpath{Discovered/SntrupCorrectness.lean} (full build)        & 4 NIST sets: KeyGen + $0$-fail PKE & $\approx 4\text{ s}$ \\
+\fpath{Discovered/PrimeDegreeIrreducibility.lean} (full build) & \texttt{NTRU-11} + 4 NIST mod-$q$ irred & $\approx 2\text{m }10\text{s}$ \\
+\fpath{Discovered/NistSpGaloisRigidity.lean} (full build)     & 4 NIST square-free Dedekind $S_p$ & $\approx 2\text{m }30\text{s}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reproducibility and Independent Audits}
+The entire repository is publicly archived at \url{https://github.com/steph4n-gh/tabularasa-lean}, builds cleanly from source via \texttt{lake build --wfail} ($96/96$ jobs, zero warnings), passes all $14$ soundness and regression test groups via \texttt{lake exe tabularasa test}, and is checked end-to-end by \fpath{scripts/verify\_all.sh}. Every one of the $172$ public theorems across the four cryptographic certification modules carries a compile-time \lean{\#guard\_msgs in \#print axioms} guard ($5$ axiom-free, $167$ strictly \lean{[propext]}-only). All compiled artifacts have additionally been checked via pure-Python arithmetic cross-checks of every prime, modular factorization, root exclusion, and Round~3 encryption/decryption round trip, as well as independent kernel replay (\lean{leanchecker}).
+
+% ============================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+% ============================================================================
+
+We have demonstrated that full-scale post-quantum ring certification---spanning root-annulus geometry, prime-degree finite-field irreducibility at actual NIST moduli up to $p = 1277$, constructive KeyGen invertibility, deterministic zero decryption failure with Round~3 \S2.3.4 fallback semantics, and square-free Dedekind $S_p$ rigidity certificates---is practical directly inside Lean~4's core kernel with zero Mathlib dependencies and minimal (\lean{[propext]}-only) axioms.
+
+Three natural extensions remain for future work:
+\begin{enumerate}
+  \item Extending the compiled NIST certificates to cover the remaining two Round~3 Streamlined NTRU Prime parameter sets (\texttt{sntrup953} and \texttt{sntrup1013}) as well as NTRU LPRime.
+  \item Formalizing Dedekind's theorem itself---connecting splitting fields and Frobenius automorphisms directly to \lean{DedekindOddSplitCertificate}---to close the external classical Galois bridge inside Lean.
+  \item Extending the core PKE proof in \fpath{Discovered/SntrupCorrectness.lean} with byte-level serialization and the Fujisaki--Okamoto KEM wrapper (hashing, confirmation hash, and implicit rejection) for end-to-end IND-CCA2 compliance.
+\end{enumerate}
+
+\section*{Acknowledgments and Tooling Disclosure}
+\noindent\textbf{Artifact availability.} The standalone Lean~4 formalization, the zero-dependency Python~3 certificate-generating CLI (\fpath{tools/ring-certifier/certify\_ring.py}), and the end-to-end verification script (\fpath{scripts/verify\_all.sh}) are publicly available at \url{https://github.com/steph4n-gh/tabularasa-lean}.
+
+\medskip
+\noindent\textbf{AI-assisted formalization disclosure.} Large-language-model coding and proof-search assistants were used during this project to assist with Lean~4 proof engineering, Kronecker-packed Frobenius witness synthesis, Python arithmetic cross-checkers, and manuscript drafting. No mathematical or cryptographic claim rests on AI output: every one of the $172$ public theorems across the four certification modules is independently checked from first principles by the Lean~4 kernel (\texttt{v4.36.0}, zero Mathlib, zero \lean{sorry}, zero \lean{native\_decide}) under compile-time \lean{\#guard\_msgs in \#print axioms} guards (at most \lean{[propext]}) and independently replayed with \lean{leanchecker}.
+
+\bibliographystyle{amsplain}
+\bibliography{refs}
+
+\end{document}

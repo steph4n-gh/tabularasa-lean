@@ -1,0 +1,72 @@
+\providecommand{\bysame}{\leavevmode\hbox to3em{\hrulefill}\thinspace}
+\providecommand{\MR}{\relax\ifhmode\unskip\space\fi MR }
+% \MRhref is called by the amsart/book/proc definition of \MR.
+\providecommand{\MRhref}[2]{%
+  \href{http://www.ams.org/mathscinet-getitem?mr=#1}{#2}
+}
+\providecommand{\href}[2]{#2}
+\begin{thebibliography}{10}
+
+\bibitem{bolan2025etp}
+Matthew Bolan, Terence Tao, et~al., \emph{The {E}quational {T}heories
+  {P}roject: Advancing collaborative mathematical research at scale}, 2025,
+  arXiv:2512.07087 [math.LO].
+
+\bibitem{cohn1922}
+Arthur Cohn, \emph{{\"U}ber die {A}nzahl der {W}urzeln einer algebraischen
+  {G}leichung in einem {K}reise}, Mathematische Zeitschrift \textbf{14} (1922),
+  110--148.
+
+\bibitem{demoura2021}
+Leonardo de~Moura and Sebastian Ullrich, \emph{The {L}ean 4 theorem prover and
+  programming language}, Automated Deduction -- CADE 28 (Andr{\'e} Platzer and
+  Geoff Sutcliffe, eds.), Lecture Notes in Computer Science, vol. 12699,
+  Springer, 2021, pp.~625--635.
+
+\bibitem{fujiwara1926}
+Matsusabur{\=o} Fujiwara, \emph{{\"U}ber die algebraischen {G}leichungen, deren
+  {W}urzeln in einem {K}reise oder in einer {H}albebene liegen}, Mathematische
+  Zeitschrift \textbf{24} (1926), no.~1, 161--169.
+
+\bibitem{gelfand1941}
+Israel~M. Gelfand, \emph{Normierte {R}inge}, Matematicheskii Sbornik (N.S.)
+  \textbf{9(51)} (1941), no.~1, 3--24.
+
+\bibitem{higman1952}
+Graham Higman and B.~H. Neumann, \emph{Groups as groupoids with one law},
+  Publicationes Mathematicae Debrecen \textbf{2} (1952), 215--221.
+
+\bibitem{jury1964}
+Eliahu~I. Jury, \emph{Theory and application of the $z$-transform method}, John
+  Wiley \& Sons, New York, 1964.
+
+\bibitem{kronecker1857}
+Leopold Kronecker, \emph{Zwei {S}{\"a}tze {\"u}ber {G}leichungen mit
+  ganzzahligen {C}oefficienten}, Journal f{\"u}r die reine und angewandte
+  Mathematik \textbf{53} (1857), 173--175.
+
+\bibitem{lehmer1933}
+Derrick~Henry Lehmer, \emph{Factorization of certain cyclotomic functions},
+  Annals of Mathematics \textbf{34} (1933), no.~3, 461--479.
+
+\bibitem{mccune1993}
+William McCune, \emph{Single axioms for groups and {A}belian groups with
+  various operations}, Journal of Automated Reasoning \textbf{10} (1993),
+  no.~1, 1--13.
+
+\bibitem{northcott1949}
+Douglas~G. Northcott, \emph{An inequality in the theory of arithmetic on
+  algebraic varieties}, Mathematical Proceedings of the Cambridge Philosophical
+  Society \textbf{45} (1949), no.~4, 502--509.
+
+\bibitem{schur1917}
+Issai Schur, \emph{{\"U}ber {P}otenzreihen, die im {I}nnern des
+  {E}inheitskreises beschr{\"a}nkt sind}, Journal f{\"u}r die reine und
+  angewandte Mathematik \textbf{147} (1917), 205--232, Part~II in vol.~148
+  (1918), pp.~122--145.
+
+\bibitem{tarski1938}
+Alfred Tarski, \emph{Ein {B}eitrag zur {A}xiomatik der {A}belschen {G}ruppen},
+  Fundamenta Mathematicae \textbf{30} (1938), no.~1, 253--256.
+
+\end{thebibliography}
