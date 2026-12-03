@@ -1,5 +1,7 @@
 # TabulaRasa — Zero-Mathlib Formal Verification for Difference-Scaled Magmas & Post-Quantum Rings
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24766474.svg)](https://doi.org/10.5281/zenodo.24766474)
+
 - **Author:** Stephan Arrington (Independent Researcher · [ORCID 0009-0008-5000-5084](https://orcid.org/0009-0008-5000-5084))
 - **Repository:** [https://github.com/steph4n-gh/tabularasa-lean](https://github.com/steph4n-gh/tabularasa-lean)
 - **Lean Toolchain:** `leanprover/lean4:v4.36.0` (`lakefile.toml` enforces `warningAsError = true`)
@@ -17,13 +19,15 @@ Every public theorem across both papers uses **zero Mathlib**, **zero `sorry`**,
 
 ### Paper 1 — The Exact Complex Radius-1/2 Phase Boundary for Difference-Scaled Magmas
 
+- **Zenodo Preprint (DOI):** [10.5281/zenodo.24766474](https://doi.org/10.5281/zenodo.24766474) (all versions: [10.5281/zenodo.24766473](https://doi.org/10.5281/zenodo.24766473))
 - **Manuscript:** [`paper/main.pdf`](paper/main.pdf) ([`paper/main.tex`](paper/main.tex))
 - **Formalization:** [`Discovered/ExactPhaseBoundary.lean`](Discovered/ExactPhaseBoundary.lean) (5,838 lines; 26/26 guarded public theorems: 5 zero-axiom, 21 `[propext]`-only)
-- **arXiv Source Bundle:** [`release/arxiv_exact_phase_boundary.tar.gz`](release/arxiv_exact_phase_boundary.tar.gz) (unpacked in [`release/arxiv_exact_phase_boundary/`](release/arxiv_exact_phase_boundary/))
+- **Source Bundle:** [`release/arxiv_exact_phase_boundary.tar.gz`](release/arxiv_exact_phase_boundary.tar.gz) (unpacked in [`release/arxiv_exact_phase_boundary/`](release/arxiv_exact_phase_boundary/))
 - **Summary:** Proves the Master Five-Way Equivalence over pure $\mathbb{Z}$ with a constructive division-free greedy dyadic compiler, a zero-real-analysis ordered-square-ring complex spectral bridge, Northcott annulus bounds, and complete infinite classifications for monic quadratics (8), biquadratics $t^4 + at^2 + 1$ (9), and monic cubics in $\mathbb{Z}^3$ (62).
 
 ### Paper 2 — Zero-Mathlib Formal Certification of Non-Cyclotomic Post-Quantum Rings and Streamlined NTRU Prime
 
+- **IACR ePrint:** Submitted (pending report ID assignment)
 - **Manuscript:** [`paper_crypto/main.pdf`](paper_crypto/main.pdf) ([`paper_crypto/main.tex`](paper_crypto/main.tex))
 - **Formalization (16,060 lines; 172/172 guarded public theorems: 5 zero-axiom, 167 `[propext]`-only):**
   - [`Discovered/NonCyclotomicRingCertifier.lean`](Discovered/NonCyclotomicRingCertifier.lean) — 5,957 lines, 46/46 guarded (1 zero-axiom, 45 `[propext]`): universal degree $d$ Rump–SDD Schur–Cohn Bezoutian root-annulus certifier, exact trinomial expansion $`\lVert u \cdot v \rVert_1 \le 2 \lVert u \rVert_1 \lVert v \rVert_1`$ & $`\lVert u \cdot v \rVert_\infty \le 2 \lVert u \rVert_1 \lVert v \rVert_\infty`$, and exact $k^* = 2$ contraction $`\mathcal{N}_F(2) \le 3`$.
@@ -83,3 +87,20 @@ python3 tools/ring-certifier/certify_ring.py \
 
 - `Discovered/ExactPhaseBoundary.lean`: `1d2aeb68e76bf176610405264d206d671347340a1306290a870422678ae99496`
 - `Discovered/NonCyclotomicRingCertifier.lean`: `0fb3b6b1045188e840e39b5914dd09f58325228cc005cc5434c9fc0ad96ecdfd`
+
+---
+
+## Citation
+
+```bibtex
+@misc{arrington2026phaseboundary,
+  author       = {Arrington, Stephan},
+  title        = {The Exact Complex Radius-1/2 Phase Boundary for Difference-Scaled Magmas},
+  year         = {2026},
+  month        = dec,
+  publisher    = {Zenodo},
+  version      = {v1},
+  doi          = {10.5281/zenodo.24766474},
+  url          = {https://doi.org/10.5281/zenodo.24766474}
+}
+```
