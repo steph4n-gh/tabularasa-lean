@@ -1,0 +1,628 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+\usepackage[hidelinks,colorlinks=true,linkcolor=blue!55!black,citecolor=teal!60!black,urlcolor=blue!55!black]{hyperref}
+\emergencystretch=2em
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Notation macros
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Gal}{\mathrm{Gal}}
+\newcommand{\Aut}{\mathrm{Aut}}
+\newcommand{\Cond}{\kappa_2}
+\DeclareRobustCommand{\lean}[1]{%
+  \ifmmode\text{\upshape\small\ttfamily #1}%
+  \else{\upshape\small\ttfamily\def\_{\textunderscore\allowbreak}#1}%
+  \fi}
+\DeclareRobustCommand{\fpath}[1]{{\upshape\ttfamily\small\nolinkurl{#1}}}
+
+\title[Chiral: Post-Cyclotomic Module-LWE via Balanced Trinomials]{%
+  Chiral: Post-Cyclotomic Module-LWE via Balanced Trinomial\\
+  Canonical-Embedding Conditioning, Formal $S_{251}$ Rigidity,\\
+  and Verified Single-NTT Arithmetic}
+
+\author{Stephan Arrington}
+\address{Independent Researcher, ORCID: \href{https://orcid.org/0009-0008-5000-5084}{0009-0008-5000-5084}}
+\email{sarrington@gmail.com}
+\urladdr{https://github.com/steph4n-gh/tabularasa-lean}
+\date{December 3, 2026}
+
+\subjclass[2020]{Primary 94A60, 11T06; Secondary 11R32, 68V20, 11Y16}
+\keywords{Post-quantum cryptography, Module-LWE, non-cyclotomic rings, trinomial conditioning, Galois rigidity, Lean~4 formal verification, constant-time C99, zero decryption failure}
+
+\begin{document}
+
+\begin{abstract}
+Lattice-based post-quantum key encapsulation currently spans three distinct algebraic design points:
+(i)~\textsc{ML-KEM} (FIPS~203) achieves compact $\approx 1.1$--$1.6\text{ KB}$ wire sizes and fast NTT arithmetic over power-of-two cyclotomic rings $\Z[t]/(t^{256}+1)$ with rich subfield towers and large abelian Galois groups;
+(ii)~\textsc{FrodoKEM} eliminates polynomial structure entirely at a $12\times$--$14\times$ wire-size overhead relative to \textsc{ML-KEM} ($9{,}616$--$21{,}520\text{ B}$ per public key and ciphertext); and
+(iii)~\textsc{NTRU Prime} (\textsc{sntrup761} and inversion-free \textsc{ntrulpr761}) eliminates cyclotomic subfields via rank-$1$ prime-degree boundary trinomials $t^p - t - 1$, where---as we show---fixing the middle exponent at the boundary $a=1$ incurs an asymptotic $\Theta(p/\ln p)$ canonical-embedding distortion.
+
+Studying irreducible prime-degree trinomials $F_{p,a}(t) = t^p - t^a - 1$ ($\alpha = a/p \in (0,1/2)$), we prove that the codifferent factor $\lambda F'_{p,a}(\lambda) = (p-a)\lambda^a + p$ satisfies the universal lower bound $|\lambda F'_{p,a}(\lambda)| \ge a$ at every complex root, whereas at $a = 1$ (odd $p$) Rouch\'e's theorem forces $\min_\lambda |\lambda F'_{p,1}(\lambda)| = \Theta(\ln p)$ and normalized codifferent distortion $p/\min_\lambda |\lambda F'_{p,1}(\lambda)| = \Theta(p/\ln p)$. Numerically across $p \in [101, 761]$, the Vandermonde condition number $\Cond(V_{p,a})$ follows the same separation, growing as $\Theta(p/\ln p)$ for fixed $a = O(1)$ ($\Cond = 122.85$ at $p=761, a=1$) while remaining $O(1)$ for fixed $\alpha = a/p$ ($\Cond = 3.4412$ at $p=251, a=96$, within $0.03\%$ of the $a=97$ global minimum $3.4403$ while avoiding Selmer's $\Phi_6$-reducibility trap).
+
+Instantiating Module-LWE over the single degree-$251$ ring $R = \Z[t]/(t^{251} - t^{96} - 1)$---whose acyclic product length $2\cdot 251 - 1 = 501 < 512$ fits inside one $512$-point auxiliary-modulus NTT followed by a branchless two-term fold with sharp expansion $E_1 = C_{1,\infty} = 3$---we introduce the \textbf{Chiral} KEM family (\texttt{Chiral-753/1004/1255}, $\text{pk}/\text{ct}$ from $1256/1193\text{ B}$) and its zero-failure twin \textbf{Chiral-ZF} (\texttt{Chiral-ZF-753/1004/1255}, zero keygen inversion and deterministic $\text{DFP} = 0$). Using a closed-form Hubbard--Stratonovich singular-value bilinear Chernoff bound that accounts for exact trinomial multiplication coupling, we prove compact decryption failure bounds $\le 2^{-211.6}$, $2^{-212.7}$, and $2^{-177.4}$ (under the standard uniform rounding-error heuristic). Evaluated with the official \texttt{malb/lattice-estimator} (commit \texttt{67e4e7d}), compact \texttt{Chiral-753/1004/1255} achieve $183.0\text{ b}$, $240.3\text{ b}$, and $301.9\text{ b}$ concrete \textsc{MATZOV} dual-hybrid gate security (and \texttt{Chiral-ZF-753/1004/1255} achieve $162.4\text{ b}$, $210.7\text{ b}$, and $259.4\text{ b}$, versus $139.7\text{ b}$, $196.4\text{ b}$, and $262.0\text{ b}$ for \textsc{ML-KEM-512/768/1024}). We certify all four mathematical pillars in Lean~4 (\fpath{Discovered/BalancedTrinomialPhaseTransition.lean}, $5{,}492$ lines, $33/33$ guarded public theorems, zero Mathlib, strictly \lean{[propext]}-only, zero warnings), including inertness mod~$5419$ and~$6337$, monic $\Z[t]$-irreducibility, a square-free Dedekind $S_{251}$ certificate at $\ell = 569$, integer negacyclic fold equivalence, and exact \texttt{Compress}$_1$ zero-failure decryption for \texttt{Chiral-ZF}. Finally, we evaluate a zero-dependency ISO~C99 implementation (\fpath{tools/chiral-c/}) verified bit-exact against pure Python, audited for zero hardware divisions, tested across $60{,}600$ round-trips (including ASan/UBSan and negative public-key validation), and benchmarked on Apple~M4~Pro against OpenSSL~4.1.0 \textsc{ML-KEM}: strict-scalar \texttt{Chiral-753} (zero SIMD arithmetic instructions via \texttt{-fno-vectorize -fno-slp-vectorize}) executes in $47.9\,\mu\text{s}$ KeyGen, $54.8\,\mu\text{s}$ Encaps, and $68.5\,\mu\text{s}$ Decaps ($123.3\,\mu\text{s}$ E+D, $8{,}111\text{ ops/s}$).
+\end{abstract}
+
+\maketitle
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================================
+
+The standardization of \textsc{ML-KEM} (FIPS~203~\cite{nist2024fips203}, derived from \textsc{CRYSTALS-Kyber}~\cite{bos2018crystals}) anchors the global migration of internet key exchange to structured lattice cryptography. Yet post-quantum lattice KEMs currently sit at three widely separated algebraic design points:
+\begin{enumerate}
+  \item \textbf{Power-of-two cyclotomic Module-LWE (ML-KEM).} Operating over $\Z[t]/(t^{256}+1)$ delivers compact wire sizes ($1184/1088\text{ B}$ at NIST Category~3), orthogonal canonical embedding ($\Cond = 1$), and $256$-point NTT arithmetic. However, $\Q(\zeta_{512})$ carries an abelian Galois group of order~$256$ and a full tower of proper subfields $\Q \subset \Q(\zeta_4) \subset \cdots \subset \Q(\zeta_{512})$. While no algebraic attack threatens \textsc{ML-KEM}'s Module-LWE parameters, historical subfield and cyclotomic-norm cryptanalyses~\cite{albrecht2016subfield,cramer2016recovering} motivate maintaining non-cyclotomic structured-lattice alternatives.
+  \item \textbf{Unstructured LWE (FrodoKEM).} \textsc{FrodoKEM}~\cite{alkim2020frodokem} removes polynomial ring structure altogether, eliminating algebraic number-field assumptions at the cost of a $12\times$--$14\times$ wire-size increase relative to \textsc{ML-KEM} ($9{,}616$--$21{,}520\text{ B}$ per public key and ciphertext) and millisecond-class latency.
+  \item \textbf{Rank-$1$ boundary prime-degree trinomials (NTRU Prime).} Both \textsc{Streamlined NTRU Prime} (\textsc{sntrup761}: $\mathrm{pk}=1158\text{ B}$, $\mathrm{ct}=1039\text{ B}$) and the Ring-LWR variant \textsc{NTRU LPRime} (\textsc{ntrulpr761}: $\mathrm{pk}=1039\text{ B}$, $\mathrm{ct}=1167\text{ B}$, zero keygen inversion)~\cite{bernstein2017ntruprime,bernstein2020ntruprime3} replace cyclotomic rings with prime-degree inert trinomial fields $\F_q[t]/(t^p - t - 1)$, achieving maximal Galois group $S_p$ and deterministic zero decryption failure. However, both families are rank-$1$ ring schemes that require a new prime degree $p$ (and distinct polynomial arithmetic) for every security level, and---as we analyze in Section~\ref{sec:phase}---fixing the trinomial middle exponent at the boundary $a = 1$ introduces an asymptotic $\Theta(p/\ln p)$ canonical-embedding distortion.
+\end{enumerate}
+
+This landscape raises a natural design question: can a \emph{Module-LWE} KEM operate over a \emph{single} fixed prime-degree non-cyclotomic ring with maximal Galois group $S_p$, uniform $O(1)$ canonical-embedding conditioning, zero keygen inversion, single-NTT arithmetic across all security levels $k \in \{3,4,5\}$, and compact ($\approx 1.1\times$--$1.4\times$ \textsc{ML-KEM}) wire sizes?
+
+\subsection{Contributions}
+We answer affirmatively by shifting the trinomial middle exponent $a$ from the boundary ($a = 1$) into the balanced interior ($a/p \approx 0.382$), and we present an end-to-end formally certified and implemented post-cyclotomic Module-LWE KEM family named \textbf{Chiral} (reflecting the trivial automorphism group---complete absence of algebraic symmetries---of its defining ring):
+
+\begin{enumerate}
+  \item \textbf{Boundary vs.\ Balanced Trinomial Conditioning (Section~\ref{sec:phase}).} For irreducible trinomials $F_{p,a}(t) = t^p - t^a - 1$ ($1 \le a < p/2$), we prove the exact codifferent identity $\lambda F'_{p,a}(\lambda) = (p-a)\lambda^a + p$ and universal floor $|\lambda F'_{p,a}(\lambda)| \ge a$ (Theorem~\ref{thm:codiff}), together with a Rouch\'e-theorem proof that at the boundary $a=1$ (odd $p$), $\min_\lambda |\lambda F'_{p,1}(\lambda)| = \Theta(\ln p)$, forcing normalized codifferent distortion $p/\min_\lambda |\lambda F'_{p,1}(\lambda)| = \Theta(p/\ln p)$ (Proposition~\ref{prop:boundary}). Numerically across $p \in [101, 761]$, the Vandermonde condition number $\Cond(V_{p,a})$ tracks the same fixed-$a$ vs.\ fixed-$\alpha$ dichotomy: blowing up as $\Theta(p/\ln p)$ at $a=1$ ($\Cond = 49.21$ at $p=251$, $122.85$ at $p=761$) while staying $O(1)$ for fixed $\alpha = a/p$ ($\Cond = 3.4412$ at $p=251, a=96$, within $0.03\%$ of the $a=97$ global minimum $3.4403$). We also quantify the modest algebraic trade-off ($E_1 = C_{1,\infty}$ rises from $2$ to $3$ and mean multiplication row weight rises by $4.8\%$, from $376.00$ to $394.17$).
+  \item \textbf{Single-$512$-Point Auxiliary-Modulus NTT and the Chiral Suite (Sections~\ref{sec:ntt}--\ref{sec:kem}).} For every balanced trinomial with $2 \le a$ and $2a < p$, ring multiplication reduces via a branchless two-step fold \lean{balFold} with sharp expansion $E_1 = C_{1,\infty} = 3$. Selecting $R = \Z[t]/(t^{251} - t^{96} - 1)$ ($2\cdot 251 - 1 = 501 < 512$), every Module-LWE inner product over $R_q^k$ ($k \in \{3,4,5\}$) executes via one $512$-point negacyclic NTT modulo $Q = 16{,}760{,}833$ with lazy \texttt{int64\_t} accumulation. We specify compact \texttt{Chiral-753/1004/1255} (dense $\mathrm{CBD}_2$ secrets) and its zero-failure twin \texttt{Chiral-ZF-753/1004/1255} ($\mathrm{DFP} = 0$). For compact \textbf{Chiral}, we prove a closed-form Hubbard--Stratonovich singular-value bilinear Chernoff bound (Theorem~\ref{thm:dfp}) accounting for all bilinear trinomial coupling, certifying $\mathrm{DFP} \le 2^{-211.6}, 2^{-212.7}, 2^{-177.4}$ under the standard uniform rounding-error heuristic. We evaluate all six parameter sets alongside \textsc{ML-KEM-512/768/1024} using the official \texttt{malb/lattice-estimator}~\cite{albrecht2024estimator} across primal uSVP, BDD, primal-hybrid, dual, and \textsc{MATZOV} dual-hybrid attacks~\cite{matzov2022report}.
+  \item \textbf{Zero-Mathlib Lean~4 Kernel Certification (Section~\ref{sec:lean}).} Extending four local zero-Mathlib repository modules~\cite{arrington2026phase,arrington2026ntruprime}, we formalize all four pillars in \fpath{Discovered/BalancedTrinomialPhaseTransition.lean} ($5{,}492$ lines, $33/33$ guarded public theorems, zero Mathlib, zero \lean{sorry}, zero \lean{native\_decide}, zero \lean{omega}, strictly $2\times \emptyset$ and $31\times$\lean{[propext]}). The master theorem \lean{chiral\_crown251\_complete\_certified} bundles all four pillars: root-annulus and codifferent bounds, exact integer negacyclic fold equivalence with sharp $E_1 = C_{1,\infty} = 3$, exact \texttt{Compress}$_1$ deterministic zero failure for \texttt{Chiral-ZF-753/1004/1255}, prime-degree inertness mod~$5419$ and~$6337$, monic $\Z[t]$-irreducibility, and a square-free Dedekind $S_{251}$ certificate at $\ell = 569$.
+  \item \textbf{Constant-Time C99 Implementation and Same-Core Benchmarks (Section~\ref{sec:impl}).} We provide a zero-dependency ISO~C99 library (\fpath{tools/chiral-c/}) with canonical public-key validation, suite-ID domain separation, stack scrubbing, and OS-CSPRNG wrappers, verified bit-exact against an independent pure-Python reference (including full decapsulation and rejection), audited via fail-closed disassembly for zero hardware divisions, and tested across $60{,}600$ KEM round-trips plus ASan/UBSan. Head-to-head on Apple~M4~Pro against OpenSSL~4.1.0 \textsc{ML-KEM} across four fairer OpenSSL modes (cached, TLS-like, raw no-PCT, raw w/PCT), strict-scalar \texttt{Chiral-753} (zero SIMD arithmetic instructions via \texttt{-fno-vectorize -fno-slp-vectorize}) achieves $47.9\,\mu\text{s}$ KeyGen, $54.8\,\mu\text{s}$ Encaps, and $68.5\,\mu\text{s}$ Decaps ($123.3\,\mu\text{s}$ E+D, $2.19\times$ OpenSSL raw no-PCT and $3.13\times$ cached \textsc{ML-KEM-768}).
+\end{enumerate}
+
+\subsection{Explicit Scope and Non-Claims}
+\begin{itemize}
+  \item \textbf{No attack on ML-KEM or NTRU Prime.} Nothing in this paper weakens FIPS~203 \textsc{ML-KEM} or \textsc{NTRU Prime}. In particular, $\Cond(V_{p,a})$ governs RLWE/PLWE reduction tightness rather than concrete Core-SVP lattice attacks, and does not constitute a practical weakness in \textsc{sntrup761} or \textsc{ntrulpr761}.
+  \item \textbf{Lattice assumption retained and \texttt{Chiral-ZF} sparsity note.} \textbf{Chiral} remains a structured Module-LWE lattice scheme. Compact \texttt{Chiral-753/1004/1255} use dense $\mathrm{CBD}_2$ secrets identical to \textsc{ML-KEM-768/1024}. While \texttt{Chiral-ZF-753/1004/1255} hold $q=6337$ fixed via fixed-weight ternary secrets ($34.7\%$, $25.9\%$, $20.7\%$ density), our official \texttt{lattice-estimator} evaluation (Table~\ref{tab:le}) shows that realistic primal-hybrid/MITM attacks do not beat plain BDD and \textsc{MATZOV} dual-hybrid remains at $162.4\text{ b}$, $210.7\text{ b}$, and $259.4\text{ b}$ concrete gates; nonetheless, we also document block-wise entropy and optimistic RAM-free MITM caveats in Remark~\ref{rem:zf-hybrid}.
+  \item \textbf{Formal verification trust boundaries.} Pillar~I is proved schematically over an abstract \lean{OrderedSqRing} (instantiating classical $\R/\C$ lies outside Lean). Pillar~II proves integer negacyclic convolution + \lean{balFold} over $\Z$ (the $\F_Q$ Montgomery NTT butterflies are verified in C99/Python). Pillar~IV formally certifies every finite-field factorization, square-freeness, and $S_{251}$ permutation-group hypothesis in Lean; inferring $\Gal(F/\Q) \cong S_{251}$ invokes the classical Dedekind theorem~\cite{cox2012galois}.
+  \item \textbf{Message-space width.} Because the base ring has degree $n = 251$, the underlying CPA-PKE encrypts an exact $251$-bit seed ($31\text{ B} + 3\text{ bits}$), providing $2^{251}$ classical ($2^{125.5}$ quantum Grover) message-space entropy mapped via \textsc{SHA3-512}/\textsc{SHAKE256} to a $256$-bit shared secret. (A $5$-bit gap below AES-$256$ raw key-search bounds applies strictly to \texttt{Chiral-1255} if $256$-bit symmetric pre-image margins are required.)
+\end{itemize}
+
+% ============================================================================
+\section{Trinomial Canonical-Embedding Conditioning}
+\label{sec:phase}
+% ============================================================================
+
+Consider the monic prime-degree trinomial $F_{p,a}(t) = t^p - t^a - 1 \in \Z[t]$ with $p$ prime and $1 \le a < p/2$. By Selmer's classical criterion~\cite{selmer1956irreducibility}, $F_{p,a}$ is irreducible over $\Q$ except when $p + a \equiv 0 \pmod{3}$ and $2a \not\equiv 0 \pmod{3}$ (for instance, at $p = 251 \equiv 5 \pmod{6}$, the cyclotomic polynomial $\Phi_6(t) = t^2 - t + 1$ divides $F_{251,a}$ precisely when $a \equiv 4 \pmod{6}$, e.g., $a = 100$). Whenever $F_{p,a}$ is irreducible, it defines a degree-$p$ number field $K = \Q[t]/(F_{p,a})$ with distinct complex roots $\lambda_1, \dots, \lambda_p \in \C$ and Vandermonde matrix $V_{p,a} = (\lambda_i^{j-1})_{1 \le i,j \le p}$ implementing the canonical embedding $\sigma : K \hookrightarrow \C^p$ in the power basis $\{1, t, \dots, t^{p-1}\}$.
+
+As established in the Ring-LWE / Polynomial-LWE equivalence literature~\cite{lyubashevsky2013ideal,langlois2015worstcase,peikert2017pseudorandomness,rosca2018ringlwe}, translating spherical canonical-embedding noise (RLWE) into coefficient-basis noise (PLWE)---and bounding the dual-ring / codifferent distortion factor $F'_{p,a}(\lambda)^{-1}$---is governed by the condition number $\Cond(V_{p,a}) = \sigma_{\max}(V_{p,a})/\sigma_{\min}(V_{p,a})$ and the columns of $V_{p,a}^{-1}$. Specifically, since $V_{p,a}\mathbf{c} = (f(\lambda_i))_{i=1}^p$ for a polynomial $f$ with coefficient vector $\mathbf{c}$, by Lagrange interpolation (formalized in \lean{trinomial\_lagrange\_factorization} and \lean{trinomial\_lagrange\_eval\_at\_root}) the $i$-th \emph{column} of $V_{p,a}^{-1}$ contains the power-basis coefficients of $L_i(t) = F_{p,a}(t)/((t - \lambda_i)F'_{p,a}(\lambda_i))$, whose canonical-embedding scaling is controlled by $|\lambda_i F'_{p,a}(\lambda_i)|^{-1}$. While power-of-two cyclotomics achieve optimal orthogonality $\Cond = 1$, non-cyclotomic trinomials can suffer substantial distortion depending on the placement of~$a$.
+
+\begin{theorem}[Codifferent Identity and Universal Floor; \lean{trinomial\_codifferent\_norm\_identity}, \lean{trinomial\_codifferent\_universal\_lower\_bound}]
+\label{thm:codiff}
+Let $K$ be any \lean{OrderedSqRing} with total order on its nonnegative cone $P$ ($\forall x \in K,\, x \in P \lor -x \in P$, e.g., $\R$), $1 \le a \le p$, and $\lambda \in K \times K$ any root of $\lambda^p = \lambda^a + 1$. Then:
+\begin{enumerate}
+  \item $\lambda F'_{p,a}(\lambda) = p\lambda^p - a\lambda^a = (p - a)\lambda^a + p$, and its squared norm satisfies the exact identity
+  \[
+    |\lambda F'_{p,a}(\lambda)|^2
+    \;=\; pa + p(p-a)|\lambda|^{2p} - a(p-a)|\lambda|^{2a}.
+  \]
+  \item Unconditionally for every root $\lambda$ of $F_{p,a}$,
+  \[
+    |\lambda F'_{p,a}(\lambda)|^2 \;\ge\; a^2
+    \qquad\text{(i.e., } |\lambda F'_{p,a}(\lambda)| \ge a\text{)}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Writing $\lambda^p = \lambda^a + 1$ gives $|\lambda|^{2p} = |\lambda^a + 1|^2 = |\lambda|^{2a} + 1 + 2\operatorname{Re}(\lambda^a)$, hence $2\operatorname{Re}(\lambda^a) = |\lambda|^{2p} - |\lambda|^{2a} - 1$. Expanding $|(p-a)\lambda^a + p|^2 = p^2 + (p-a)^2|\lambda|^{2a} + p(p-a)\cdot 2\operatorname{Re}(\lambda^a)$ and simplifying $p^2 - p(p-a) = pa$ and $(p-a)^2 - p(p-a) = -a(p-a)$ yields~(1). For~(2), using $pa - a^2 = a(p-a)$, we split on $|\lambda|^2 \le 1$ versus $|\lambda|^2 \ge 1$:
+\begin{itemize}
+  \item If $|\lambda|^2 \le 1$, then $|\lambda|^{2a} \le 1$, so
+  \[
+    |\lambda F'_{p,a}(\lambda)|^2 - a^2
+    \;=\; p(p-a)|\lambda|^{2p} + a(p-a)\bigl(1 - |\lambda|^{2a}\bigr) \;\ge\; 0.
+  \]
+  \item If $|\lambda|^2 \ge 1$, then $|\lambda|^{2p} \ge |\lambda|^{2a}$ (since $a \le p$), and substituting $a(p-a) = p(p-a) - (p-a)^2$ gives
+  \[
+    |\lambda F'_{p,a}(\lambda)|^2 - a^2
+    \;=\; a(p-a) + p(p-a)\bigl(|\lambda|^{2p} - |\lambda|^{2a}\bigr) + (p-a)^2|\lambda|^{2a} \;\ge\; 0.
+  \]
+\end{itemize}
+The argument requires neither trigonometry nor real-number completeness and is checked directly from ordered-ring axioms in Lean~4 (\lean{[propext]}-only).
+\end{proof}
+
+\subsection{Asymptotic Separation: Fixed Boundary \texorpdfstring{$a = O(1)$}{a = O(1)} vs.\ Proportional Interior \texorpdfstring{$a = \alpha p$}{a = alpha p}}
+
+Theorem~\ref{thm:codiff}(2) immediately proves that for any fixed interior proportion $\alpha = a/p \in (0, 1/2)$, the normalized codifferent peak is uniformly bounded independent of $p$:
+\[
+  \frac{p}{\min_\lambda |\lambda F'_{p,a}(\lambda)|} \;\le\; \frac{p}{a} \;=\; \frac{1}{\alpha} \;=\; O(1).
+\]
+By contrast, at the \textsc{NTRU Prime} boundary $a = 1$, the normalized codifferent distortion diverges at exact rate $\Theta(p / \ln p)$:
+
+\begin{proposition}[Boundary Codifferent Blow-Up at $a = 1$]
+\label{prop:boundary}
+For odd $p \to \infty$, the complex roots of $F_{p,1}(t) = t^p - t - 1$ satisfy
+\[
+  \min_{\lambda : F_{p,1}(\lambda)=0} |\lambda F'_{p,1}(\lambda)| \;=\; \Theta(\ln p),
+  \qquad\text{hence}\qquad
+  \frac{p}{\min_\lambda |\lambda F'_{p,1}(\lambda)|} \;=\; \Theta\!\left(\frac{p}{\ln p}\right).
+\]
+\end{proposition}
+
+\begin{proof}
+Write any root as $\lambda = -1 + u/p$. Since $p$ is odd, $\lambda^p = -(1 - u/p)^p$, so $F_{p,1}(\lambda) = 0$ is equivalent to $f(u) := p(1 - u/p)^p + u = 0$, and $\lambda F'_{p,1}(\lambda) = (p-1)\lambda + p = 1 + \frac{p-1}{p}u$.
+
+\emph{Lower bound.} If $|u| \le \tfrac{1}{2}\ln p$, then $|\lambda| \ge 1 - \frac{\ln p}{2p}$, so $|\lambda|^p \ge (1 - \frac{\ln p}{2p})^p = p^{-1/2}(1 - o(1))$, whereas $|\lambda + 1| = |u|/p \le \frac{\ln p}{2p} = o(p^{-1/2})$, contradicting $|\lambda|^p = |\lambda + 1|$. Thus every root has $|u| > \tfrac{1}{2}\ln p$, yielding $|\lambda F'_{p,1}(\lambda)| \ge (\tfrac{1}{2} - o(1))\ln p$.
+
+\emph{Upper bound.} Set $c := \ln(p / \ln p)$ and $u_* := \ln(p/c) + i\pi$, and compare $f(u)$ against $g(u) := p e^{-u} + c = c(1 - e^{-(u - u_*)})$ on the circle $|u - u_*| = 2$. Because $e^{-w} \ne 1$ on $|w| = 2$, we have $\min_{|w|=2}|1 - e^{-w}| = 1 - e^{-2} > 0.864$, so $|g(u)| > 0.864\,c$ on the circle. Meanwhile, $\operatorname{Re}(u_*) - c = \ln\frac{\ln p}{\ln p - \ln\ln p} = o(1)$, so $|u - c| \le 2 + \pi + o(1)$, and $p|(1 - u/p)^p - e^{-u}| = O((\ln p)^3 / p) = o(1)$. Hence $|f(u) - g(u)| < |g(u)|$ on $|u - u_*| = 2$ for all sufficiently large odd $p$. By Rouch\'e's theorem, $f$ has a zero inside $|u - u_*| < 2$, at which $|\lambda F'_{p,1}(\lambda)| = \ln p - \ln\ln p + O(1) \le (1 + o(1))\ln p$.
+\end{proof}
+
+\paragraph{Distinction between proved codifferent scaling and numerical $\Cond(V_{p,a})$ scaling}
+Theorem~\ref{thm:codiff} and Proposition~\ref{prop:boundary} rigorously prove the $\Theta(p/\ln p)$ vs.\ $O(1/\alpha)$ separation for the normalized codifferent peak $p/\min_\lambda |\lambda F'_{p,a}(\lambda)|$. Note that $|\lambda|^p$ does \emph{not} stay close to $1$ at all roots (the unique positive real root $r > 1$ satisfies $r^p = 1 + r^a > 2$, though $r = 1 + O(\frac{\ln 2}{p})$ stays inside a tight annulus). Nevertheless, Table~\ref{tab:phase} and Figure~\ref{fig:phase} show \emph{numerically} that the full Vandermonde condition number $\Cond(V_{p,a})$ exhibits the exact same asymptotic separation: unbounded $\Theta(p/\ln p)$ growth for fixed $a \in \{1, 2\}$ versus $O(1)$ stabilization for any fixed proportion $\alpha = a/p \in (0, 1/2)$, varying smoothly across~$\alpha$.
+
+\begin{table}[t]
+\centering
+\caption{Canonical-embedding scaling across $p \in \{101, 251, 509, 761\}$ comparing fixed $a \in \{1, 2\}$ against fixed interior proportions $\alpha = a/p \in \{0.10, 0.382\}$ (with additional $\alpha \in \{0.05, 0.20\}$ sweeps in \fpath{paper\_chiral/compute\_paper\_data.py}).}
+\label{tab:phase}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}rrcrrrrr@{}}
+\toprule
+$p$ & Regime & $a$ & $\alpha = a/p$ & $\min_\lambda |\lambda F'_{p,a}|$ & $p / \min_\lambda |\lambda F'|$ & $\Cond(V_{p,a})$ & Annulus $[r_{\min}, r_{\max}]$ \\
+\midrule
+$101$ & fixed $a=1$       & $1$   & $0.0099$ & $4.81$   & $21.00$  & $23.88$  & $[0.9686, 1.0069]$ \\
+$101$ & fixed $a=2$       & $2$   & $0.0198$ & $7.74$   & $13.05$  & $14.49$  & $[0.9724, 1.0070]$ \\
+$101$ & $\alpha \approx 0.10$  & $10$  & $0.0990$ & $24.95$  & $4.05$   & $5.47$   & $[0.9823, 1.0073]$ \\
+$101$ & $\alpha \approx 0.382$ & $39$  & $0.3861$ & $60.11$  & $1.68$   & $3.41$   & $[0.9894, 1.0087]$ \\
+\midrule
+$251$ & fixed $a=1$       & $1$   & $0.0040$ & $5.55$   & $45.23$  & $49.21$  & $[0.9843, 1.0028]$ \\
+$251$ & fixed $a=2$       & $2$   & $0.0080$ & $9.23$   & $27.20$  & $28.71$  & $[0.9860, 1.0028]$ \\
+$251$ & $\alpha \approx 0.10$  & $25$  & $0.0996$ & $62.20$  & $4.04$   & $5.54$   & $[0.9928, 1.0029]$ \\
+$251$ & $\alpha \approx 0.382$ & $\mathbf{96}$ & $\mathbf{0.3825}$ & $\mathbf{148.53}$ & $\mathbf{1.69}$ & $\mathbf{3.44}$ & $[0.9957, 1.0035]$ \\
+\midrule
+$509$ & fixed $a=1$       & $1$   & $0.0020$ & $6.13$   & $83.06$  & $87.85$  & $[0.9911, 1.0014]$ \\
+$509$ & fixed $a=2$       & $2$   & $0.0039$ & $10.40$  & $48.96$  & $50.18$  & $[0.9920, 1.0014]$ \\
+$509$ & $\alpha \approx 0.10$  & $51$  & $0.1002$ & $126.63$ & $4.02$   & $5.55$   & $[0.9965, 1.0014]$ \\
+$509$ & $\alpha \approx 0.382$ & $194$ & $0.3811$ & $300.58$ & $1.69$   & $3.45$   & $[0.9979, 1.0017]$ \\
+\midrule
+$761$ & fixed $a=1$       & $1$   & $0.0013$ & $6.46$   & $117.82$ & $122.85$ & $[0.9936, 1.0009]$ \\
+$761$ & fixed $a=2$       & $2$   & $0.0026$ & $11.07$  & $68.77$  & $69.51$  & $[0.9942, 1.0009]$ \\
+$761$ & $\alpha \approx 0.10$  & $76$  & $0.0999$ & $188.89$ & $4.03$   & $5.58$   & $[0.9976, 1.0010]$ \\
+$761$ & $\alpha \approx 0.382$ & $291$ & $0.3824$ & $450.27$ & $1.69$   & $3.46$   & $[0.9986, 1.0011]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[xscale=11.0, yscale=0.075]
+  \draw[gray!22, very thin] (0,0) grid[xstep=0.1, ystep=10] (0.52,52);
+  \draw[-{Latex[length=2mm]}, thick] (0,0) -- (0.54,0) node[right, font=\small] {$\alpha = a/251$};
+  \draw[-{Latex[length=2mm]}, thick] (0,0) -- (0,55) node[above, font=\small] {Distortion ($\Cond(V_{251,a})$ / $251/\min|\lambda F'|$)};
+  \foreach \x/\lbl in {0.0/0, 0.1/0.1, 0.2/0.2, 0.3/0.3, 0.3825/0.382, 0.5/0.5} {
+    \draw (\x, 0) -- (\x, -1.2) node[below, font=\scriptsize] {\lbl};
+  }
+  \foreach \y in {0, 10, 20, 30, 40, 50} {
+    \draw (0, \y) -- (-0.008, \y) node[left, font=\scriptsize] {\y};
+  }
+  \fill[teal!10] (0.34, 0) rectangle (0.46, 52);
+  \node[teal!60!black, font=\scriptsize, align=center] at (0.40, 46) {Near-optimal\\interior ($\Cond \approx 3.44$)};
+  \draw[blue!70!black, very thick, smooth] plot coordinates {
+    (0.0040, 49.21) (0.0080, 28.71) (0.0120, 21.21) (0.0199, 14.71)
+    (0.0319, 10.71) (0.0478, 8.31) (0.0717, 6.58) (0.1036, 5.40)
+    (0.1434, 4.66) (0.1912, 4.11) (0.2550, 3.73) (0.3187, 3.56)
+    (0.3825, 3.44) (0.3865, 3.44) (0.4382, 3.50) (0.4980, 4.06)
+  };
+  \draw[orange!85!black, thick, dashed, smooth] plot coordinates {
+    (0.0040, 45.23) (0.0080, 27.20) (0.0120, 19.85) (0.0199, 13.33)
+    (0.0319, 9.29) (0.0478, 6.85) (0.0717, 5.09) (0.1036, 3.93)
+    (0.1434, 3.14) (0.1912, 2.60) (0.2550, 2.16) (0.3187, 1.88)
+    (0.3825, 1.69) (0.3865, 1.68) (0.4382, 1.56) (0.4980, 1.45)
+  };
+  \fill[red!75!black] (0.0040, 49.21) circle[x radius=0.0055, y radius=0.80];
+  \node[red!75!black, font=\scriptsize, align=left, right] at (0.016, 47.0) {$a=1$ (boundary)\\$\Cond = 49.21$};
+  \fill[teal!70!black] (0.3825, 3.44) circle[x radius=0.0055, y radius=0.80];
+  \draw[teal!70!black, -{Latex[length=1.8mm]}] (0.295, 15) -- (0.379, 4.6);
+  \node[teal!70!black, font=\scriptsize, align=center, fill=white, inner sep=1pt] at (0.235, 20.0)
+    {\textbf{Chiral} ($a=96$, $\Cond=3.4412$)\\within $0.03\%$ of min ($a=97$, $3.4403$)};
+  \draw[blue!70!black, very thick] (0.08, 35) -- (0.12, 35) node[right, black, font=\scriptsize] {$\Cond(V_{251,a})$};
+  \draw[orange!85!black, thick, dashed] (0.08, 30) -- (0.12, 30) node[right, black, font=\scriptsize] {$251 / \min_\lambda |\lambda F'_{251,a}(\lambda)|$};
+\end{tikzpicture}
+\caption{Canonical-embedding distortion across $\alpha = a/251$ for $F_{251,a}(t) = t^{251} - t^a - 1$. Shifting from $a=1$ to $a=96$ lowers $\Cond(V_{251,a})$ by $14.3\times$ (and by $35.5\times$ at $p=761$, Table~\ref{tab:phase}). Across all $1 \le a \le 125$, the flat trough reaches its minimum at $a=97$ ($3.44033$), with $a=98$ ($3.44049$) and $a=96$ ($3.44123$) within $0.03\%$.}
+\label{fig:phase}
+\end{figure}
+
+\paragraph{Selection of $(p,a) = (251, 96)$ and conditioning vs.\ expansion trade-off}
+An exhaustive sweep over all $1 \le a \le 125$ at $p = 251$ (\fpath{compute\_paper\_data.py}) shows a flat conditioning trough around $\alpha \approx 0.38$--$0.40$: the global minimum is attained at $a = 97$ ($\Cond = 3.44033$), followed by $a = 98$ ($3.44049$) and $a = 96$ ($3.44123$, within $0.03\%$ of the minimum). We select $a = 96$ because it sits at the trough floor, avoids Selmer's $\Phi_6$-reducibility trap ($a \equiv 4 \pmod 6$), admits compact inert primes $q \in \{5419, 6337\}$, and admits a fast square-free Dedekind $S_{251}$ witness prime $\ell = 569$. In Lean~4, \lean{crown251\_root\_annulus\_and\_codifferent\_bounds} certifies the root annulus $0.995 < |\lambda| < 1.004$ and $|\lambda F'_{251,96}(\lambda)| \ge 96$.
+
+Moving $a$ from $1$ to $96$ involves a clear, modest trade-off: the worst-case $L_1$/$L_\infty$ ring expansion rises from $E_1 = C_{1,\infty} = 2$ (at $a = 1$) to $3$ (for all $2 \le a, 2a < p$), and at $p = 251$ the multiplication row weight rises from mean $376.00$ / max $501$ (at $a=1$) to mean $394.17$ / max $596$ (at $a=96$, a $4.8\%$ mean increase). In exchange, $\Cond(V_{p,a})$ drops $14.3\times$ at $p=251$ and stays $O(1)$ as $p$ grows.
+
+% ============================================================================
+\section{Balanced-Trinomial Arithmetic and Single-\texorpdfstring{$512$}{512}-Point NTT}
+\label{sec:ntt}
+% ============================================================================
+
+Let $2 \le a$ and $2a < p$. Any product $h(t) = u(t)v(t) = \sum_{m=0}^{2p-2} c_m t^m$ of two degree-$<p$ polynomials reduces modulo $t^p - t^a - 1$ in two branchless folding passes ($t^p \mapsto t^a + 1$):
+\begin{equation}
+\label{eq:balfold}
+  \mathrm{balFold}_{p,a}(c)_k \;=\; c_k + c_{p+k} +
+  \begin{cases}
+    c_{2p - a + k}, & 0 \le k < a, \\
+    c_{p + k - a} + c_{2p - 2a + k}, & a \le k < 2a, \\
+    c_{p + k - a}, & 2a \le k < p,
+  \end{cases}
+\end{equation}
+with $c_m = 0$ for $m \ge 2p - 1$.
+
+\begin{theorem}[Sharp Expansion and Integer Negacyclic Fold Equivalence; \lean{balMul\_l1\_bound}, \lean{balMul\_linf\_bound}, \lean{balMul\_l1\_sharp}, \lean{balMul\_linf\_sharp}, \lean{crown251\_ntt512\_fold\_exact}]
+\label{thm:ntt}
+For all $2 \le a$ and $2a < p$:
+\begin{enumerate}
+  \item Every acyclic coefficient $c_m$ ($0 \le m < 2p-1$) enters at most $3$ output coordinates $k \in \{0,\dots,p-1\}$, yielding the sharp $L_1$-expansion $E_1 = 3$:
+  \[
+    \sum_{k=0}^{p-1} \bigl|(u \cdot_{p,a} v)_k\bigr| \;\le\; 3 \left(\sum_{i=0}^{p-1} |u_i|\right)\left(\sum_{j=0}^{p-1} |v_j|\right),
+  \]
+  attained with equality by $u = t^{p-1}$, $v = t^{p-a+1}$.
+  \item Every output coordinate satisfies the sharp $L_\infty$-expansion $C_{1,\infty} = 3$:
+  \[
+    \|u \cdot_{p,a} v\|_\infty \;\le\; 3\,\|u\|_1\,\|v\|_\infty,
+  \]
+  attained with equality at coordinate $a$ by $u = t^{p-1}$ and $v = t + t^{a+1} + t^{p-a+1}$.
+  \item For $(p,a) = (251, 96)$, because $2p - 1 = 501 < 512$, zero-padding $u, v \in \Z[t]_{<251}$ to length $512$, computing their exact integer $512$-point negacyclic convolution over $\Z$, and applying $\mathrm{balFold}_{251,96}$ equals exact ring multiplication $u \cdot_{251,96} v$.
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Single-$24$-bit-prime lazy auxiliary-modulus NTT}
+Following the auxiliary-modulus NTT technique for NTT-unfriendly rings~\cite{chung2021ntt,alkim2021ntruprime}, we compute every Module-LWE inner product $\sum_{j=0}^{k-1} A_{i,j} \cdot_{251,96} s_j \pmod{q}$ ($k \le 5$, $q \in \{5419, 6337\}$) via a \emph{single} auxiliary prime
+\[
+  Q \;=\; 16{,}760{,}833 \;=\; 16{,}368 \cdot 2^{10} + 1 \;\equiv\; 1 \pmod{1024},
+\]
+with primitive $1024$-th root of unity $\psi = 45{,}355$ ($\psi^{512} \equiv -1 \pmod{Q}$). Centering $A_{i,j} \in [-(q-1)/2, (q-1)/2] \subseteq [-3168, 3168]$ and $s_j \in [-2, 2]$, the maximum accumulated acyclic coefficient across $k = 5$ products is
+\[
+  5 \cdot 251 \cdot 3168 \cdot 2 \;=\; 7{,}951{,}680 \;<\; \frac{Q - 1}{2} \;=\; 8{,}380{,}416,
+\]
+and the public single-product API \texttt{chiral\_ring\_mul} narrows its second operand to \texttt{const int8\_t b[251]} with documented domain $|b_i| \le 10$ ($251 \cdot 3168 \cdot 10 = 7{,}951{,}680 < (Q-1)/2$). Thus:
+\begin{enumerate}
+  \item Each $A_{i,j}$ and $s_j$ is zero-padded to $512$ and transformed via a $9$-layer Cooley--Tukey negacyclic NTT using signed $32$-bit Montgomery arithmetic ($R = 2^{32}$, $Q^{-1} \bmod R = 251{,}674{,}625$).
+  \item All $k$ pointwise products accumulate lazily in \texttt{int64\_t} ($|\text{acc}| \le 5 Q^2 \approx 1.40 \times 10^{15} \ll 2^{31} Q$), requiring one Montgomery reduction and one Gentleman--Sande inverse NTT per output coordinate polynomial.
+  \item Centered exact acyclic coefficients in $[-Q/2, Q/2]$ pass through the branchless fold~\eqref{eq:balfold} (sums within $\pm 3.18 \times 10^7$) and one constant-time $48$-bit Barrett reduction modulo~$q$.
+\end{enumerate}
+
+\paragraph{Exact bilinear multiplication matrices}
+For each output coordinate $j \in \{0,\dots,250\}$, let $M^{(j)} \in \{0,1\}^{251 \times 251}$ denote the exact bilinear multiplication matrix such that $(u \cdot_{251,96} v)_j = u^\top M^{(j)} v$ in $R$. By exact enumeration (\fpath{compute\_paper\_data.py}), every entry of $M^{(j)}$ lies in $\{0,1\}$; the number of nonzero entries $\sum_{r,s} M^{(j)}_{r,s}$ ranges from $251$ ($j=95$) to $596$ ($j=96$, where all four terms of~\eqref{eq:balfold} overlap) with mean $394.17$, and the spectral norm satisfies $\max_j \|M^{(j)}\|_2 = 2.4951$ (versus $2.0000$ at $a=1$ and $1.0000$ in $\Z[t]/(t^{256}+1)$).
+
+% ============================================================================
+\section{The Chiral and Chiral-ZF Post-Cyclotomic KEM Suite}
+\label{sec:kem}
+% ============================================================================
+
+All six parameter sets share the certified degree-$251$ ring $R = \Z[t]/(t^{251} - t^{96} - 1)$ with moduli $q \in \{5419, 6337\}$, both formally certified inert in Section~\ref{sec:lean} so $R_q = \F_q[t]/(t^{251} - t^{96} - 1) \cong \F_{q^{251}}$ is a prime-degree finite field.
+
+\subsection{Zero-Inversion Module-LWE PKE and FO-KEM Construction}
+Unlike \textsc{Streamlined NTRU Prime}, key generation performs zero polynomial inversions:
+\begin{itemize}
+  \item \textbf{KeyGen:} Expand $(\rho, \sigma) = \mathrm{SHA3\text{-}512}(\text{seed} \| \mathrm{id})$, sample $A \in R_q^{k \times k}$ from $(\rho, \mathrm{id}, i, j)$ via \textsc{SHAKE128}, sample $s, e \in R^k$ from $\sigma$ via \textsc{SHAKE256}, and set $t = As + e \bmod q$. Public key $\mathrm{pk} = (\rho, \mathrm{pack}_{13}(t))$; secret key $\mathrm{sk} = (s, \mathrm{pk}, \mathrm{SHA3\text{-}256}(\mathrm{pk}), z)$.
+  \item \textbf{Public-key validation (\texttt{chiral\_pk\_validate}):} Before encapsulation, every packed $13$-bit coefficient of $t$ is checked to satisfy $t_c < q$ and each polynomial's unused MSB padding bit (bit~$3263$ of $408\text{ B}$) is checked to be~$0$; invalid public keys are rejected prior to PKE execution.
+  \item \textbf{Encrypt($\mathrm{pk}, m, r_{\text{seed}}$):} Mask $m \in \{0,1\}^{251}$, sample $r, e_1 \in R^k$ and $e_2 \in R$ from $r_{\text{seed}}$, compute $u = A^T r + e_1 \bmod q$ and $v = t^T r + e_2 + \lceil q/2 \rceil m \bmod q$. Compress $(u, v)$ to $(d_u, d_v) = (11, 5)$ bits for \textbf{Chiral}, or pack uncompressed $13$-bit coefficients for \textbf{Chiral-ZF}.
+  \item \textbf{Decrypt($\mathrm{sk}, c$):} Unpack/decompress $(u, v)$, compute $d = v - s^T u \bmod q$, and decode $m_j = \mathrm{Compress}_1(d_j) = \lfloor (2 d_j + \lfloor q/2 \rfloor)/q \rfloor \bmod 2$ in constant time.
+  \item \textbf{IND-CCA2 FO-KEM~\cite{hofheinz2017modular}:} We instantiate the Kyber Round-3 / HHK $\mathrm{FO}^{\not\perp}$ transform with explicit $1$-byte parameter-set domain separation $\mathrm{id} \in \{0,\dots,5\}$: $(\bar{K}, r_{\text{seed}}) = \mathrm{SHA3\text{-}512}(\mathrm{id} \| m \| H(\mathrm{pk}))$, re-encrypt on decapsulation, compare $c \stackrel{?}{=} c'$ in constant time, and select via branchless bit-masking between $K_{\text{ok}} = \mathrm{SHAKE256}(\mathrm{id} \| \bar{K}' \| H(c), 32)$ and implicit-rejection key $K_{\text{rej}} = \mathrm{SHAKE256}(\mathrm{id} \| z \| c, 32)$. (Unlike FIPS~203's post-Kyber-R3 \textsc{ML-KEM} which returns $\bar{K}$ directly, our final KDF binds $H(c)$ into $K_{\text{ok}}$.)
+\end{itemize}
+
+\subsection{Rigorous Bilinear Decryption Failure Bound for Compact Chiral}
+For compact \texttt{Chiral-753/1004/1255} ($\mathrm{CBD}_2$ secrets and noise, $d_u = 11$, $d_v = 5$), the decryption error at coordinate $j \in \{0,\dots,250\}$ is
+\begin{equation}
+\label{eq:dec-noise}
+  E_j \;=\; \sum_{i=0}^{k-1}\!\Big(e_i^\top M^{(j)} r_i - s_i^\top M^{(j)}(e_{1,i} + \Delta_{u,i})\Big) + e_{2,j} + \Delta_{v,j},
+\end{equation}
+where $\Delta_{u,i}, \Delta_{v,j}$ are the compression rounding errors. A naive scalar convolution that treats individual terms of $e_i^\top M^{(j)} r_i$ as independent or splits $s_i^\top M^{(j)} e_{1,i}$ from $s_i^\top M^{(j)} \Delta_{u,i}$ is invalid because distinct coordinates share the same secret vector $s_i$ and folded trinomial indices couple coordinates through $M^{(j)}$. We instead prove an exact closed-form bilinear Chernoff upper bound directly in terms of the singular values of $M^{(j)}$:
+
+\begin{theorem}[Closed-Form Singular-Value Bilinear Chernoff DFP Bound]
+\label{thm:dfp}
+Assume the standard Kyber/\textnormal{\textsc{ML-KEM}} rounding-error heuristic that $\Delta_{u,i}$ and $\Delta_{v,j}$ have independent coordinates distributed as rounding errors of uniform elements of $\Z_q$ (independent of $s, e, r, e_1, e_2$). Let $\mu_u = \mathbb{E}[\Delta_u]$, $\mu_v = \mathbb{E}[\Delta_v]$, and $\tilde{w} = e_1 + (\Delta_u - \mu_u)$, with sub-Gaussian variance proxies $\sigma_{\mathrm{cbd}}^2 = 1$ (exact for $\mathrm{CBD}_2$, since $\mathbb{E}[e^{tX}] = \cosh(t/2)^4 \le e^{t^2/2}$ for all $t \in \R$) and $\sigma_{\tilde{w}}^2 \ge \sup_{t \ne 0} \frac{2}{t^2}\ln\mathbb{E}[e^{t\tilde{w}}]$. Let $T_q$ be the exact failure threshold of $\mathrm{Compress}_1$ ($T_{5419} = 1355$, $T_{6337} = 1584$), and let $\sigma_1^{(j)} \ge \cdots \ge \sigma_{251}^{(j)} \ge 0$ be the singular values of $M^{(j)}$. Setting $T_{\mathrm{eff}}^{(j)} := T_q - |\mu_v| - 2k|\mu_u|\sum_{r,s} M^{(j)}_{r,s}$, for every $\lambda > 0$ with $\lambda \sigma_{\mathrm{cbd}} \max(\sigma_{\mathrm{cbd}}, \sigma_{\tilde{w}})\,\sigma_1^{(j)} < 1$:
+\begin{multline*}
+  \Pr\bigl[|E_j| \ge T_q\bigr]
+  \;\le\;
+  \Bigl(\mathbb{E}\bigl[e^{\lambda(e_2 + \tilde{\Delta}_v)}\bigr] + \mathbb{E}\bigl[e^{-\lambda(e_2 + \tilde{\Delta}_v)}\bigr]\Bigr)
+  e^{-\lambda T_{\mathrm{eff}}^{(j)}} \\
+  \times \prod_{\ell=1}^{251}
+  \bigl(1 - \lambda^2 \sigma_{\mathrm{cbd}}^4 (\sigma_\ell^{(j)})^2\bigr)^{-k/2}
+  \bigl(1 - \lambda^2 \sigma_{\mathrm{cbd}}^2 \sigma_{\tilde{w}}^2 (\sigma_\ell^{(j)})^2\bigr)^{-k/2}.
+\end{multline*}
+\end{theorem}
+
+\begin{proof}
+Write $E_j = \widetilde{E}_j + \delta_j$ with zero-mean $\widetilde{E}_j = \sum_i (e_i^\top M^{(j)} r_i - s_i^\top M^{(j)} \tilde{w}_i) + e_{2,j} + (\Delta_{v,j} - \mu_v)$ and mean shift $\delta_j = \mu_v - \mu_u \sum_i s_i^\top M^{(j)} \mathbf{1}$. Since $s_i \in [-2,2]^{251}$ and $M^{(j)} \ge 0$, $|\delta_j| \le |\mu_v| + 2k|\mu_u|\sum_{r,s} M^{(j)}_{r,s}$ deterministically, so $|E_j| \ge T_q \implies |\widetilde{E}_j| \ge T_{\mathrm{eff}}^{(j)}$. For any independent zero-mean vectors $X, Y \in \R^n$ with independent $\sigma_X^2$- and $\sigma_Y^2$-sub-Gaussian coordinates and matrix $M \in \R^{n \times n}$, conditioning on $Y$, applying the Hubbard--Stratonovich Gaussian identity with $G \sim \mathcal{N}(0, I_n)$, invoking Tonelli's theorem, and rotating into the singular basis of $M$ yields:
+\begin{align*}
+  \mathbb{E}_{X,Y}\bigl[e^{\lambda X^\top M Y}\bigr]
+  &\;\le\; \mathbb{E}_Y\!\left[\exp\!\Bigl(\tfrac{1}{2}\lambda^2\sigma_X^2\|MY\|_2^2\Bigr)\right]
+   \;=\; \mathbb{E}_Y\,\mathbb{E}_G\bigl[e^{\lambda\sigma_X G^\top M Y}\bigr] \\
+  &\;=\; \mathbb{E}_G\,\mathbb{E}_Y\bigl[e^{\lambda\sigma_X (M^\top G)^\top Y}\bigr]
+   \;\le\; \mathbb{E}_G\!\left[\exp\!\Bigl(\tfrac{1}{2}\lambda^2\sigma_X^2\sigma_Y^2\|M^\top G\|_2^2\Bigr)\right] \\
+  &\;=\; \prod_{\ell=1}^{n}\bigl(1 - \lambda^2\sigma_X^2\sigma_Y^2\sigma_\ell(M)^2\bigr)^{-1/2}.
+\end{align*}
+Because the $2k$ pairs $(e_i, r_i)$, $(s_i, \tilde{w}_i)$ and $(e_{2,j}, \tilde{\Delta}_{v,j})$ are mutually independent, multiplying the $2k$ bilinear MGF bounds by the exact discrete MGF of $e_{2,j} + \tilde{\Delta}_{v,j}$ and applying Chernoff's inequality to both tails $\pm \widetilde{E}_j \ge T_{\mathrm{eff}}^{(j)}$ completes the proof.
+\end{proof}
+
+Using the exact convexity-certified sub-Gaussian proxy in \fpath{compute\_paper\_data.py} ($\sigma_{\tilde{w}}^2 \le 1.6237$ vs.\ $\mathrm{Var}=1.6221$ at $q=5419$; $\sigma_{\tilde{w}}^2 \le 1.7700$ vs.\ $\mathrm{Var}=1.7682$ at $q=6337$, both with negative fourth cumulant $\kappa_4 < -1.03$), summing Theorem~\ref{thm:dfp} over all $251$ coordinates yields rigorous union-bound decryption failure probabilities:
+\[
+  \mathrm{DFP}(\texttt{Chiral-753}) \le 2^{-211.6}, \quad
+  \mathrm{DFP}(\texttt{Chiral-1004}) \le 2^{-212.7}, \quad
+  \mathrm{DFP}(\texttt{Chiral-1255}) \le 2^{-177.4},
+\]
+all strictly stronger than \textsc{ML-KEM-768} ($2^{-164}$) and \textsc{ML-KEM-1024} ($2^{-174}$).
+
+\subsection{Strict Zero-Failure Prototype (\texttt{Chiral-ZF})}
+In \texttt{Chiral-ZF-753/1004/1255} ($q = 6337$, uncompressed $13$-bit $(u, v)$), secrets $s_i$ and ephemeral $r_i$ are sampled as fixed-weight ternary polynomials in $\{-1,0,1\}^{251}$ of exact Hamming weight $w \in \{87, 65, 52\}$ via constant-time sorting~\cite{bernstein2019djbsort}, while errors $e_i, e_{1,i}, e_2 \in \{-1,0,1\}^{251}$ are uniform ($\sigma_e^2 = 2/3$). By Theorem~\ref{thm:ntt}(2), the worst-case decryption noise satisfies
+\[
+  \bigl\|e^T r - s^T e_1 + e_2\bigr\|_\infty \;\le\; 2 \cdot k \cdot (3w \cdot 1) + 1 \;=\; 6kw + 1.
+\]
+For odd $q = 2h + 1$, exact $\mathrm{Compress}_1(q, \lceil q/2 \rceil m + E) = m$ holds unconditionally for both $m \in \{0, 1\}$ whenever $4|E| + 2 \le q$---for $q = 6337$, this is the exact threshold $|E| \le \mathbf{1583}$ (note that $E = +1584, m = 1$ flips $\mathrm{Compress}_1$). All three \texttt{Chiral-ZF} sets satisfy this strict bound with margin:
+\begin{itemize}
+  \item \texttt{Chiral-ZF-753} ($k{=}3, w{=}87$): worst-case noise $1567 \le 1583$ ($4\cdot 1567 + 2 = 6270 \le 6337$),
+  \item \texttt{Chiral-ZF-1004} ($k{=}4, w{=}65$): worst-case noise $1561 \le 1583$ ($4\cdot 1561 + 2 = 6246 \le 6337$),
+  \item \texttt{Chiral-ZF-1255} ($k{=}5, w{=}52$): worst-case noise $1561 \le 1583$ ($4\cdot 1561 + 2 = 6246 \le 6337$).
+\end{itemize}
+
+\subsection{Concrete Security Analysis and Official \texttt{lattice-estimator} Evaluation}
+Table~\ref{tab:params} compares all six \textbf{Chiral} sets alongside \textsc{ML-KEM}~\cite{nist2024fips203}, \textsc{sntrup761}, \textsc{ntrulpr761}~\cite{bernstein2020ntruprime3}, and \textsc{FrodoKEM}~\cite{alkim2020frodokem} under the ADPS16/\textsc{Kyber} Core-SVP BKZ primal uSVP and amortized-dual methodology (\fpath{paper\_chiral/compute\_paper\_data.py}, enforcing $m \le n_{\mathrm{lat}}$, exact Kannan determinant $q^m (\sigma_e/\sigma_s)^{n_{\mathrm{lat}}} \sigma_e$, and separated classical $0.292\beta$ vs.\ quantum $0.265\beta / 0.257\beta$~\cite{chailloux2021lattice} optimizations).
+
+To cross-check every Module-LWE parameter set against the community's standard attack suite---including \textsc{MATZOV} dual-hybrid~\cite{matzov2022report}, BDD, and sparse-secret primal-hybrid/MITM---we ran the official \texttt{malb/lattice-estimator}~\cite{albrecht2024estimator} (commit \texttt{67e4e7d}, \fpath{paper\_chiral/run\_lattice\_estimator.py}) on all nine Module-LWE suites in both \texttt{LWE.estimate.rough} (Core-SVP GSA / \texttt{RC.ADPS16}) and full \texttt{LWE.estimate} (default concrete \texttt{RC.MATZOV} gate model). Every single primal uSVP blocksize $\beta_p$ in Table~\ref{tab:params} matches the official \texttt{lattice-estimator} identically ($9/9$ exact integer matches), and Table~\ref{tab:le} reports the complete official attack breakdown.
+
+\begin{table}[t]
+\centering
+\caption{Parameter sets, wire sizes (bytes), decryption failure probabilities, and Core-SVP BKZ estimates (\fpath{compute\_paper\_data.py} for Module-LWE rows; \textsc{sntrup761}, \textsc{ntrulpr761}, and \textsc{FrodoKEM} from specifications~\cite{bernstein2020ntruprime3,alkim2020frodokem}). Compact \textbf{Chiral} DFPs are closed-form bilinear Chernoff upper bounds (Theorem~\ref{thm:dfp}); official \texttt{lattice-estimator} concrete gate counts appear in Table~\ref{tab:le}.}
+\label{tab:params}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+Scheme & Ring / Struct. & $q$ & $\mathrm{pk}$ & $\mathrm{ct}$ & $\mathrm{sk}$ & DFP & $\beta_p / \beta_d$ & C ($0.292$) & Q ($0.265$) & Q ($0.257$) \\
+\midrule
+\texttt{Chiral-753}     & $S_{251}$ ($k{=}3$) & $5419$ & $1256$ & $1193$ & $2073$ & $\le 2^{-211.6}$ & $572 / 565$ & $165.2$b & $150.0$b & $145.4$b \\
+\texttt{Chiral-1004}    & $S_{251}$ ($k{=}4$) & $6337$ & $1664$ & $1538$ & $2732$ & $\le 2^{-212.7}$ & $789 / 782$ & $228.3$b & $207.2$b & $201.0$b \\
+\texttt{Chiral-1255}    & $S_{251}$ ($k{=}5$) & $6337$ & $2072$ & $1883$ & $3391$ & $\le 2^{-177.4}$ & $1024 / 1015$ & $296.4$b & $269.0$b & $260.9$b \\
+\midrule
+\texttt{Chiral-ZF-753}  & $S_{251}$ ($k{=}3, w{=}87$) & $6337$ & $1256$ & $1632$ & $2073$ & $\mathbf{0}$ (Lean) & $507 / 501$ & $146.5$b & $132.9$b & $128.9$b \\
+\texttt{Chiral-ZF-1004} & $S_{251}$ ($k{=}4, w{=}65$) & $6337$ & $1664$ & $2040$ & $2732$ & $\mathbf{0}$ (Lean) & $702 / 695$ & $202.9$b & $184.2$b & $178.6$b \\
+\texttt{Chiral-ZF-1255} & $S_{251}$ ($k{=}5, w{=}52$) & $6337$ & $2072$ & $2448$ & $3391$ & $\mathbf{0}$ (Lean) & $899 / 891$ & $260.2$b & $236.1$b & $229.0$b \\
+\midrule
+\textsc{ML-KEM-512}     & Cyclotomic ($2^8$)  & $3329$ & $800$  & $768$  & $1632$ & $2^{-139}$   & $406 / 400$ & $117.0$b & $106.2$b & $103.0$b \\
+\textsc{ML-KEM-768}     & Cyclotomic ($2^8$)  & $3329$ & $1184$ & $1088$ & $2400$ & $2^{-164}$   & $624 / 617$ & $180.2$b & $163.5$b & $158.6$b \\
+\textsc{ML-KEM-1024}    & Cyclotomic ($2^8$)  & $3329$ & $1568$ & $1568$ & $3168$ & $2^{-174}$   & $874 / 865$ & $252.6$b & $229.2$b & $222.3$b \\
+\midrule
+\textsc{sntrup761}      & $S_{761}$ (NTRU)    & $4591$ & $1158$ & $1039$ & $1763$ & $\mathbf{0}$ (Lean) & $\approx 523$ & $\approx 153$b & $\approx 139$b & $\approx 134$b \\
+\textsc{ntrulpr761}     & $S_{761}$ (RLWR)    & $4591$ & $1039$ & $1167$ & $1294$ & $\mathbf{0}$ (spec) & $\approx 530$ & $\approx 155$b & $\approx 140$b & $\approx 136$b \\
+\textsc{FrodoKEM-640}   & Unstruct.\ LWE      & $2^{15}$ & $9616$ & $9720$ & $19888$ & $2^{-138.7}$ & $\approx 497$ & $\approx 145$b & $\approx 132$b & $\approx 128$b \\
+\textsc{FrodoKEM-976}   & Unstruct.\ LWE      & $2^{16}$ & $15632$ & $15744$ & $31296$ & $2^{-199.6}$ & $\approx 720$ & $\approx 210$b & $\approx 191$b & $\approx 185$b \\
+\textsc{FrodoKEM-1344}  & Unstruct.\ LWE      & $2^{16}$ & $21520$ & $21632$ & $43088$ & $2^{-252.5}$ & $\approx 942$ & $\approx 275$b & $\approx 250$b & $\approx 242$b \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Official \texttt{malb/lattice-estimator}~\cite{albrecht2024estimator} (commit \texttt{67e4e7d}) evaluation via \fpath{paper\_chiral/run\_lattice\_estimator.py}. Columns show $\log_2(\text{rop})$ (and BKZ blocksize $\beta$) for \texttt{LWE.estimate.rough} (Core-SVP GSA / \texttt{ADPS16}) and full \texttt{LWE.estimate} (default concrete \texttt{MATZOV} gate model). Across all nine suites, \texttt{bdd\_hybrid} and \texttt{bdd\_mitm\_hybrid} (with Babai decoding) never improve over plain \texttt{bdd}; \textsc{MATZOV} \texttt{dual\_hybrid} is the strongest attack on every row.}
+\label{tab:le}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Scheme & \multicolumn{2}{c}{\texttt{LWE.estimate.rough} (Core-SVP)} & \multicolumn{4}{c}{Full \texttt{LWE.estimate} (Concrete \texttt{MATZOV} Gates)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-7}
+ & \texttt{usvp} ($\beta$) & \texttt{dual\_hybrid} ($\beta$) & \texttt{usvp} & \texttt{bdd} & \texttt{dual} & \textbf{\texttt{dual\_hybrid} (Best, $\beta$)} \\
+\midrule
+\texttt{Chiral-753}     & $167.0$b ($572$)  & $160.3$b ($547$) & $190.5$b & $186.7$b & $198.5$b & $\mathbf{183.0}$\textbf{b} ($541$) \\
+\texttt{Chiral-1004}    & $230.4$b ($789$)  & $219.6$b ($752$) & $251.4$b & $247.5$b & $262.8$b & $\mathbf{240.3}$\textbf{b} ($745$) \\
+\texttt{Chiral-1255}    & $299.0$b ($1024$) & $283.2$b ($969$) & $317.5$b & $313.2$b & $332.3$b & $\mathbf{301.9}$\textbf{b} ($964$) \\
+\midrule
+\texttt{Chiral-ZF-753}  & $148.0$b ($507$)  & $139.9$b ($479$) & $172.4$b & $168.9$b & $179.6$b & $\mathbf{162.4}$\textbf{b} ($467$) \\
+\texttt{Chiral-ZF-1004} & $205.0$b ($702$)  & $189.0$b ($647$) & $227.1$b & $223.3$b & $237.0$b & $\mathbf{210.7}$\textbf{b} ($639$) \\
+\texttt{Chiral-ZF-1255} & $262.5$b ($899$)  & $239.5$b ($820$) & $282.4$b & $278.3$b & $295.1$b & $\mathbf{259.4}$\textbf{b} ($812$) \\
+\midrule
+\textsc{ML-KEM-512}     & $118.6$b ($406$)  & $115.5$b ($395$) & $143.8$b & $140.2$b & $149.9$b & $\mathbf{139.7}$\textbf{b} ($387$) \\
+\textsc{ML-KEM-768}     & $182.2$b ($624$)  & $174.3$b ($597$) & $204.9$b & $201.0$b & $214.3$b & $\mathbf{196.4}$\textbf{b} ($589$) \\
+\textsc{ML-KEM-1024}    & $255.2$b ($874$)  & $241.8$b ($826$) & $275.1$b & $270.7$b & $288.5$b & $\mathbf{262.0}$\textbf{b} ($823$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Sparse-secret hybrid analysis of \texttt{Chiral-ZF}]
+\label{rem:zf-hybrid}
+Compact \texttt{Chiral-753/1004/1255} sample dense $\mathrm{CBD}_2$ secrets ($\sigma_s = 1.0$, zero sparsity). For \texttt{Chiral-ZF}, holding $q = 6337$ fixed across $k \in \{3,4,5\}$ keeps total secret weight $W = kw \approx 260$ nearly constant (coordinate densities $34.7\%$, $25.9\%$, $20.7\%$). Evaluating both \texttt{ND.SparseBinomial(1, W, n)} (exact random-sign ternary) and the stricter \texttt{ND.SparseTernary(W/2, W/2, n)} in the official \texttt{lattice-estimator} yields identical results (Table~\ref{tab:le}): realistic \texttt{bdd\_hybrid} and \texttt{bdd\_mitm\_hybrid} (with Babai decoding) never improve over plain \texttt{bdd}, while \textsc{MATZOV} \texttt{dual\_hybrid} gives $162.4\text{ b}$ (\texttt{ZF-753}, $+22.7\text{ b}$ over \textsc{ML-KEM-512}), $210.7\text{ b}$ (\texttt{ZF-1004}, $+14.3\text{ b}$ over \textsc{ML-KEM-768}), and $259.4\text{ b}$ (\texttt{ZF-1255}, $2.6\text{ b}$ below \textsc{ML-KEM-1024}). Two minor caveats remain for \texttt{Chiral-ZF}: (i)~per-polynomial fixed weight~$w$ lowers total combinatorial keyspace entropy by $3.3$--$10.5\text{ b}$ relative to global \texttt{SparseTernary} (out of $949$--$1{,}164\text{ b}$ total entropy, affecting the $\zeta \le 30$ guessed coordinates negligibly), and (ii)~an idealized zero-memory non-Babai Howgrave-Graham MITM lower envelope~\cite{howgravegraham2007hybrid} (\fpath{compute\_paper\_data.py}) yields $110.4 / 146.4 / 177.0\text{ b}$ (a model explicitly excluded as overly optimistic by \texttt{lattice-estimator}). Selecting a larger inert modulus~$q$ for \texttt{Chiral-ZF-1255} would both push \textsc{MATZOV} security above \textsc{ML-KEM-1024} and raise secret density if stricter Category~5 margins are desired.
+\end{remark}
+
+% ============================================================================
+\section{Zero-Mathlib Lean~4 Formal Certification}
+\label{sec:lean}
+% ============================================================================
+
+All four formal pillars are certified in \fpath{Discovered/}\allowbreak\fpath{BalancedTrinomialPhaseTransition.lean} ($5{,}492$ lines, Lean~4~\cite{demoura2021lean4} \texttt{v4.36.0}), building on four local zero-Mathlib modules from~\cite{arrington2026ntruprime} (\lean{NonCyclotomic}\allowbreak\lean{RingCertifier}, \lean{PrimeDegree}\allowbreak\lean{Irreducibility}, \lean{SntrupCorrectness}, and \lean{NistSpGaloisRigidity}), with zero Mathlib imports, zero \lean{sorry}, zero \lean{native\_decide}, zero \lean{omega}, and zero \lean{set\_option}. Every one of its $33$ public theorems passes a compile-time \lean{\#guard\_msgs in \#print axioms} check ($2$ completely axiom-free, $31$ depending solely on \lean{[propext]}; zero \lean{Quot.sound}, \lean{Classical.choice}, or \lean{funext}).
+
+\subsection{Generalized 2-Fold Kronecker Balanced-Trinomial Frobenius Engine}
+To certify irreducibility and Dedekind splitting for $t^{251} - t^{96} - 1$ inside Lean~4's pure kernel, we extend the Kronecker-packed Frobenius engine of~\cite{arrington2026ntruprime} to arbitrary balanced trinomials $t^p - t^a - 1$ ($2 \le a$, $2a < p$). Packing polynomials in base $K = 2^{60}$, one fold step is
+\[
+  \mathrm{foldBal1}(K^p, K^a, x) \;=\; (x \bmod K^p) + \lfloor x / K^p \rfloor \cdot (K^a + 1),
+\]
+and two applications reduce any degree-$<2p-1$ product to $<p$ limbs with worst-case limb magnitude $9 p q^2 \approx 9.07 \times 10^{10} \ll 2^{60} \approx 1.15 \times 10^{18}$. Combining Brent--Kung modular composition~\cite{brent1978fast} ($k_b = k_g = 4$, leaf-reduced \lean{kronCompBal8}) with Rabin's prime-degree irreducibility criterion~\cite{rabin1980probabilistic} and our square-free \lean{DedekindOddSplitCertificate}~\cite{arrington2026ntruprime}:
+\begin{itemize}
+  \item \lean{crown251\_irred\_mod\_5419} and \lean{crown251\_irred\_mod\_6337} certify $251$, $5419$, and $6337$ prime, $t^{251}-t^{96}-1$ irreducible over $\F_{5419}$ and $\F_{6337}$, and monic-irreducible over $\Z[t]$.
+  \item \lean{crown251\_dedekind\_Sp\_cert} certifies the complete \lean{DedekindOddSplitCertificate} at $\ell = 569$: exact monic factorization $t^{251} - t^{96} - 1 \equiv g_2 \cdot o_0 \cdot o_1 \cdot o_2 \pmod{569}$ with irreducible factors of degrees $(2, 1, 19, 229)$, unique root $r_0 = 194$ ($o_0 = t + 375$), Frobenius quotient certificates $o_1 \mid (t^{569^{19}} - t)$ and $o_2 \mid (t^{569^{229}} - t)$, square-freeness, and formal $S_{251}$ permutation-group closure (a $251$-cycle from $q=6337$ plus a transposition from raising the $(2,1,19,229)$ Frobenius element to the odd power $\mathrm{lcm}(1,19,229)=4351$).
+  \item \lean{chiral\_mlwe\_zero\_decryption\_failure} and \lean{chiral\_zf\_\{753,1004,1255\}\_zero\_failure} formalize exact canonical $[0, q-1]$ encoding with $\lceil q/2 \rceil = (q+1)/2$ and exact \lean{compress1 q x = ((2 * canonMod q x + q / 2) / q) \% 2}, matching \fpath{tools/chiral-c/chiral.c} bit-for-bit under the sharp condition $4B + 2 \le q$.
+  \item \lean{chiral\_crown251\_complete\_certified} bundles all four pillars in a single top-level conjunction: Pillar~I annulus/codifferent bounds, Pillar~II \lean{crown251\_ntt512\_fold\_exact}, Pillar~III all three \texttt{Chiral-ZF} zero-failure theorems, and Pillar~IV irreducibility mod~$5419$, $6337$ and Dedekind $S_{251}$ certification.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Complete $33$-theorem inventory of the Lean~4 module \fpath{Discovered/}\allowbreak\fpath{BalancedTrinomialPhaseTransition.lean} ($5{,}492$ lines, \texttt{lake build --wfail}, $\approx 25\text{ s}$ kernel build on Apple~M4~Pro). Every theorem passes a compile-time \lean{\#guard\_msgs in \#print axioms} check.}
+\label{tab:lean}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{10.2cm}c@{}}
+\toprule
+Pillar & Public Theorems ($33$ total) & Axioms \\
+\midrule
+I. Analytic &
+  \lean{trinomial\_annulus\_polynomial\_law} ($\emptyset$), \lean{trinomial\_codifferent\_norm\_identity}, \lean{trinomial\_codifferent\_universal\_lower\_bound}, \lean{trinomial\_lagrange\_factorization}, \lean{trinomial\_lagrange\_eval\_at\_root}, \lean{bal\_trinomial\_root\_lower\_bound}, \lean{bal\_trinomial\_root\_upper\_bound}, \lean{crown251\_root\_annulus\_and\_codifferent\_bounds} &
+  $1\times \emptyset$, $7\times$\lean{[propext]} \\
+\midrule
+II. Ring/Fold &
+  \lean{balMul\_congr} ($\emptyset$), \lean{balMul\_comm}, \lean{balMul\_add\_left}, \lean{balMul\_add\_right}, \lean{balMul\_scale\_left}, \lean{balMul\_scale\_right}, \lean{balMul\_modEq}, \lean{balMul\_one\_left}, \lean{balMul\_one\_right}, \lean{balMul\_assoc}, \lean{balMul\_linf\_bound}, \lean{balMul\_l1\_bound}, \lean{balMul\_l1\_sharp}, \lean{balMul\_linf\_sharp}, \lean{ntt\_acyclic\_fold\_exact}, \lean{crown251\_ntt512\_fold\_exact} &
+  $1\times \emptyset$, $15\times$\lean{[propext]} \\
+\midrule
+III. ZF PKE &
+  \lean{chiral\_mlwe\_algebraic\_cancellation}, \lean{chiral\_mlwe\_zero\_decryption\_failure}, \lean{chiral\_zf\_753\_zero\_failure}, \lean{chiral\_zf\_1004\_zero\_failure}, \lean{chiral\_zf\_1255\_zero\_failure} &
+  $5\times$\lean{[propext]} \\
+\midrule
+IV. Irred./$S_{251}$ &
+  \lean{crown251\_irred\_mod\_5419}, \lean{crown251\_irred\_mod\_6337}, \lean{crown251\_dedekind\_Sp\_cert}, \lean{chiral\_crown251\_complete\_certified} &
+  $4\times$\lean{[propext]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Constant-Time C99 Implementation and Native Benchmarks}
+\label{sec:impl}
+% ============================================================================
+
+We implemented all six parameter sets in standalone, zero-dependency, strict ISO~C99 (\fpath{tools/chiral-c/}, compiled with \texttt{-std=c99 -Wall -Wextra -Werror -Wpedantic -Wshadow}).
+
+\subsection{Constant-Time Engineering and Verification Gauntlet}
+\begin{itemize}
+  \item \textbf{Division-free arithmetic and value barriers.} Every NTT butterfly uses signed $32$-bit Montgomery reduction (\texttt{mont\_reduce}, via \texttt{memcpy} to avoid implementation-defined unsigned-to-signed conversion) and $50$-bit Barrett reduction. Reduction mod~$q$ uses a shifted $48$-bit Barrett multiplier with documented domain $[-4\times 10^7, 3\times 10^8]$ and branchless conditional subtraction; $\mathrm{Compress}_d$ ($d \in \{1, 5, 11\}$) uses $\lfloor 2^{48}/q \rfloor + 1$ and right shift (exhaustively checked for all $x \in [0, q-1]$). Secret-dependent conditional swaps and FO secret selection pass through ISO~C99 \texttt{volatile} value barriers (\texttt{ct\_barrier\_u32}, \texttt{ct\_barrier\_u8}), and all secret stack buffers are wiped with \texttt{chiral\_secure\_zero}.
+  \item \textbf{Constant-time sampling and public-key validation.} \textbf{Chiral} uses bit-sliced $\mathrm{CBD}_2$; \textbf{Chiral-ZF} uses multiply-high ternary error sampling and a data-oblivious Batcher odd-even mergesort (\texttt{ct\_uint32\_sort}~\cite{bernstein2019djbsort}) for exact fixed weight~$w$ (using $30$-bit random sort keys, whose birthday tie probability $\approx \binom{251}{2}/2^{30} \approx 2^{-15.1}$ introduces negligible distributional bias). \texttt{chiral\_encaps} and \texttt{chiral\_encaps\_derand} enforce canonical public-key validation via \texttt{chiral\_pk\_validate} and time OS randomness (\texttt{arc4random\_buf}/\texttt{getentropy}) inside \texttt{chiral\_keygen} and \texttt{chiral\_encaps}.
+  \item \textbf{Fail-closed assembly audit (\texttt{make audit-asm}).} Disassembling \texttt{chiral.o}, \texttt{sha3.o}, \texttt{chiral\_scalar.o}, and \texttt{sha3\_scalar.o} via \texttt{objdump -d} confirms zero hardware division instructions (\texttt{sdiv}, \texttt{udiv}, \texttt{idiv}, \texttt{div}). At \texttt{-O3}, Apple Clang~21.0.0 auto-vectorization emits $3{,}063$ NEON arithmetic instructions in \texttt{chiral.o} and $26$ SIMD/SHA3 instructions (including \texttt{bcax}) in \texttt{sha3.o}; compiling with \texttt{-O3 -fno-vectorize -fno-slp-vectorize} (\texttt{bench-vs-openssl-scalar}) emits \emph{zero} SIMD arithmetic instructions in both object files (only $10$ \texttt{ldur}/\texttt{stur} $16$-byte register moves in \texttt{chiral\_scalar.o}).
+  \item \textbf{Bit-exact Python cross-check (\texttt{make verify-py}) and stress tests (\texttt{make test}).} An independent pure-Python reference (\fpath{tools/chiral-c/verify\_ref.py}, using only \texttt{hashlib} and schoolbook multiplication) matches every byte of \texttt{SHA3}/\texttt{SHAKE}, \texttt{chiral\_ring\_mul}, and all six KEMs (\texttt{PK}, \texttt{SK}, \texttt{CT}, \texttt{SS}, \texttt{SS\_REJ}, including full Python \texttt{ref\_decaps} verification). Live tests pass $2{,}000$ NTT-vs-schoolbook checks (including the $|b_i| = 10$ API boundary), $60{,}600$ KEM round-trips ($60{,}000$ deterministic + $600$ OS-CSPRNG), $600$ FO rejections covering $u$, $v$, and trailing bytes, and $12$ negative \texttt{pk}-validation checks (both $t_c \ge q$ and nonzero MSB padding) with $0$ failures under both \texttt{-O3} and \texttt{-fsanitize=address,undefined}.
+\end{itemize}
+
+\subsection{Same-Core Head-to-Head Benchmarks vs.\ OpenSSL~4.1.0 ML-KEM}
+We benchmarked all six \textbf{Chiral} parameter sets (timing OS CSPRNG inside key generation and encapsulation to match OpenSSL) against OpenSSL~4.1.0 \textsc{ML-KEM-512/768/1024} on the same Apple~M4~Pro core (\texttt{arm64}, Apple Clang~21.0.0, \texttt{CLOCK\_MONOTONIC\_RAW} $42\text{ ns}$ resolution, $200$ warmup plus $2{,}000$ measured iterations, anti-DCE checksum, $3$ independent runs per build; \fpath{tools/chiral-c/}\allowbreak\fpath{bench\_vs\_openssl.c}).
+
+Because OpenSSL's default \texttt{EVP\_PKEY\_new\_raw\_private\_key\_ex} executes a FIPS~203 pairwise consistency test (PCT) adding $39$--$53\,\mu\text{s}$ per decapsulation, we report OpenSSL across \emph{four} modes using a dedicated provider context configured with \texttt{ml-kem.import\_pct\_type="none"}: (1)~\textbf{cached \texttt{EVP\_PKEY}}, (2)~\textbf{TLS-like} (raw-wire \texttt{pk} import + Encaps paired with cached \texttt{dk} Decaps), (3)~\textbf{raw no-PCT} (raw wire import for both \texttt{pk} and \texttt{dk} without PCT), and (4)~\textbf{raw w/PCT} (OpenSSL's default provider).
+
+\begin{table}[t]
+\centering
+\caption{Measured same-core medians over $3$ runs on Apple~M4~Pro (\texttt{arm64}, Clang~21.0.0, $200$ warmup + $2{,}000$ iters, OS CSPRNG timed in both OpenSSL and Chiral). Dispersion across $3$ runs is $0.07\%$--$0.46\%$ for \textbf{Chiral} and $0.14\%$--$1.73\%$ for OpenSSL. Strict-scalar \textbf{Chiral} (compiled with \texttt{-fno-vectorize} and \texttt{-fno-slp-vectorize}) emits $0$ SIMD arithmetic instructions; \texttt{-O3} auto-vectorized E+D medians appear in parentheses.}
+\label{tab:bench}
+\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Scheme & $\mathrm{pk}$ & $\mathrm{ct}$ & KeyGen ($\mu$s) & Encaps ($\mu$s) & Decaps ($\mu$s) & E+D ($\mu$s) & E+D ops/s \\
+\midrule
+\textsc{ML-KEM-512} (cached)      & $800$  & $768$  & $14.46$ & $10.58$ & $16.83$ & $27.42$  & $36{,}475$ \\
+\textsc{ML-KEM-512} (TLS-like)    & $800$  & $768$  & $14.46$ & $15.50$ & $16.83$ & $32.33$  & $30{,}928$ \\
+\textsc{ML-KEM-512} (raw no-PCT)  & $800$  & $768$  & $14.46$ & $15.50$ & $21.71$ & $37.21$  & $26{,}876$ \\
+\textsc{ML-KEM-512} (raw w/PCT)   & $800$  & $768$  & $14.46$ & $15.50$ & $49.08$ & $64.58$  & $15{,}484$ \\
+\midrule
+\textsc{ML-KEM-768} (cached)      & $1184$ & $1088$ & $23.42$ & $15.38$ & $24.04$ & $39.42$  & $25{,}370$ \\
+\textsc{ML-KEM-768} (TLS-like)    & $1184$ & $1088$ & $23.42$ & $23.83$ & $24.04$ & $47.88$  & $20{,}888$ \\
+\textsc{ML-KEM-768} (raw no-PCT)  & $1184$ & $1088$ & $23.42$ & $23.83$ & $32.33$ & $56.17$  & $17{,}804$ \\
+\textsc{ML-KEM-768} (raw w/PCT)   & $1184$ & $1088$ & $23.42$ & $23.83$ & $71.67$ & $95.50$  & $10{,}471$ \\
+\midrule
+\textsc{ML-KEM-1024} (cached)     & $1568$ & $1568$ & $35.38$ & $20.83$ & $32.12$ & $52.96$  & $18{,}883$ \\
+\textsc{ML-KEM-1024} (TLS-like)   & $1568$ & $1568$ & $35.38$ & $34.50$ & $32.12$ & $66.62$  & $15{,}009$ \\
+\textsc{ML-KEM-1024} (raw no-PCT) & $1568$ & $1568$ & $35.38$ & $34.50$ & $45.17$ & $79.67$  & $12{,}552$ \\
+\textsc{ML-KEM-1024} (raw w/PCT)  & $1568$ & $1568$ & $35.38$ & $34.50$ & $97.96$ & $132.46$ & $7{,}550$  \\
+\midrule
+\textbf{\texttt{Chiral-753}} (strict scalar)    & $1256$ & $1193$ & $\mathbf{47.92}$ & $\mathbf{54.83}$ & $\mathbf{68.46}$ & $\mathbf{123.29}$ \,(124.75) & $\mathbf{8{,}111}$ \\
+\textbf{\texttt{Chiral-1004}} (strict scalar)   & $1664$ & $1538$ & $\mathbf{67.67}$ & $\mathbf{77.17}$ & $\mathbf{93.62}$ & $\mathbf{170.79}$ \,(172.46) & $\mathbf{5{,}855}$ \\
+\textbf{\texttt{Chiral-1255}} (strict scalar)   & $2072$ & $1883$ & $\mathbf{96.88}$ & $\mathbf{107.12}$ & $\mathbf{125.46}$ & $\mathbf{232.58}$ \,(238.17) & $\mathbf{4{,}300}$ \\
+\midrule
+\textbf{\texttt{Chiral-ZF-753}} (strict scalar) & $1256$ & $1632$ & $\mathbf{59.50}$ & $\mathbf{69.04}$ & $\mathbf{83.92}$ & $\mathbf{152.92}$ \,(164.21) & $\mathbf{6{,}539}$ \\
+\textbf{\texttt{Chiral-ZF-1004}} (strict scalar)& $1664$ & $2040$ & $\mathbf{88.67}$ & $\mathbf{99.08}$ & $\mathbf{116.38}$ & $\mathbf{215.46}$ \,(232.17) & $\mathbf{4{,}641}$ \\
+\textbf{\texttt{Chiral-ZF-1255}} (strict scalar)& $2072$ & $2448$ & $\mathbf{123.25}$ & $\mathbf{134.29}$ & $\mathbf{153.71}$ & $\mathbf{288.00}$ \,(311.63) & $\mathbf{3{,}472}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Micro-profile breakdown and compiler vectorization}
+Standalone micro-benchmarking ($10{,}000$ iterations) reveals an instructive compiler effect on Apple~M4~Pro. Under default \texttt{-O3}, Clang's auto-vectorizer speeds up \texttt{chiral\_ring\_mul} ($3.77\,\mu\text{s}$ vs.\ $4.95\,\mu\text{s}$ strict scalar), but its SLP pass inserts $5$ \texttt{bcax} instructions into \texttt{sha3.o} that introduce GPR--SIMD register-file crossings, slowing one $840\text{ B}$ \textsc{SHAKE128} matrix squeeze from $0.83\,\mu\text{s}$ (strict scalar) to $1.53\,\mu\text{s}$ (\texttt{-O3}). Consequently, compiling with \texttt{-O3}, \texttt{-fno-vectorize}, and \texttt{-fno-slp-vectorize} is $1\%$--$8\%$ \emph{faster} end-to-end than \texttt{-O3} while emitting zero SIMD arithmetic instructions.
+
+Relative to OpenSSL~4.1.0 \textsc{ML-KEM-768}, portable strict-scalar \texttt{Chiral-753} is $2.19\times$ raw no-PCT E+D ($2.57\times$ TLS-like, $3.13\times$ cached), and \texttt{Chiral-1004} (which sits $27\text{ b}$ above \textsc{ML-KEM-768} and $24\text{ b}$ below \textsc{ML-KEM-1024}) is $2.14\times$ raw no-PCT \textsc{ML-KEM-1024}. Because \textbf{Chiral}'s ring is inert mod~$q$, matrix entries $A_{i,j}$ are sampled in coefficient form and transformed into the $512$-pt prime-$Q$ NTT domain (whereas \textsc{ML-KEM} samples directly in a $256$-pt NTT domain). A dedicated NEON/AVX2 NTT plus ARMv8.2 SHA3-CE backend would narrow this $2\times$--$3\times$ scalar gap substantially.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[xscale=1.65, yscale=0.021]
+  \draw[gray!22, very thin] (0,100) grid[xstep=1, ystep=50] (6,310);
+  \draw[-{Latex[length=2mm]}, thick] (0,100) -- (6.25,100);
+  \node[below, font=\small] at (3.1, 76) {Total Handshake Wire Size $\mathrm{pk}+\mathrm{ct}$ (log scale)};
+  \draw[-{Latex[length=2mm]}, thick] (0,100) -- (0,320) node[above, font=\small] {Core-SVP Classical Security (bits)};
+  \foreach \x/\lbl in {0/1 KB, 1/2 KB, 2/4 KB, 3/8 KB, 4/16 KB, 5/32 KB, 6/64 KB} {
+    \draw (\x, 100) -- (\x, 96) node[below, font=\scriptsize] {\lbl};
+  }
+  \foreach \y in {100, 150, 200, 250, 300} {
+    \draw (0, \y) -- (-0.08, \y) node[left, font=\scriptsize] {\y};
+  }
+  % ML-KEM: 1568B -> 0.61; 2272B -> 1.15; 3136B -> 1.61
+  \draw[gray!70!black, dashed, thick] (0.61, 117.0) -- (1.15, 180.2) -- (1.61, 252.6);
+  \foreach \x/\y in {0.61/117.0, 1.15/180.2, 1.61/252.6} {
+    \node[draw=gray!70!black, fill=gray!30, rectangle, inner sep=2pt] at (\x, \y) {};
+  }
+  \node[gray!60!black, font=\scriptsize, right] at (0.70, 114) {ML-KEM (cyclotomic)};
+  % FrodoKEM: 19336B -> 4.24; 31376B -> 4.94; 43152B -> 5.40
+  \draw[red!70!black, dotted, thick] (4.24, 145) -- (4.94, 210) -- (5.40, 275);
+  \foreach \x/\y in {4.24/145, 4.94/210, 5.40/275} {
+    \node[draw=red!75!black, fill=red!25, regular polygon, regular polygon sides=3, inner sep=1.5pt] at (\x, \y) {};
+  }
+  \node[red!75!black, font=\scriptsize, below] at (4.85, 140) {FrodoKEM-640/976/1344};
+  \node[red!75!black, font=\scriptsize, below] at (4.85, 125) {(no ring, $12\times$--$14\times$ wire overhead)};
+  % sntrup761 (2197B -> 1.10, 153b) and ntrulpr761 (2206B -> 1.11, 155b)
+  \node[draw=orange!80!black, fill=orange!40, diamond, inner sep=2pt] at (1.10, 153) {};
+  \node[draw=orange!80!black, fill=white, diamond, inner sep=1.8pt] at (1.11, 155) {};
+  \draw[orange!80!black, -{Latex[length=1.5mm]}] (0.62, 198) -- (1.06, 158);
+  \node[orange!80!black, font=\scriptsize, align=center, fill=white, inner sep=1pt] at (0.58, 214) {\textsc{sntrup761}\\\textsc{ntrulpr761}};
+  % Chiral: 2449B -> 1.26; 3202B -> 1.64; 3955B -> 1.95
+  \draw[teal!70!black, very thick] (1.26, 165.2) -- (1.64, 228.3) -- (1.95, 296.4);
+  \foreach \x/\y in {1.26/165.2, 1.64/228.3, 1.95/296.4} {
+    \fill[teal!70!black] (\x, \y) circle[x radius=0.052, y radius=3.8];
+  }
+  \node[teal!70!black, font=\scriptsize, right] at (2.05, 296) {\textbf{Chiral-753/1004/1255} ($S_{251}$, dense $\mathrm{CBD}_2$)};
+  % Chiral-ZF: 2888B -> 1.50; 3704B -> 1.85; 4520B -> 2.14
+  \draw[blue!70!black, thick] (1.50, 146.5) -- (1.85, 202.9) -- (2.14, 260.2);
+  \foreach \x/\y in {1.50/146.5, 1.85/202.9, 2.14/260.2} {
+    \draw[blue!70!black, fill=white, thick] (\x, \y) circle[x radius=0.052, y radius=3.8];
+  }
+  \node[blue!70!black, font=\scriptsize, right] at (2.22, 250) {\textbf{Chiral-ZF} ($S_{251}$, $\text{DFP}=0$)};
+\end{tikzpicture}
+\caption{Core-SVP classical security vs.\ total handshake wire size ($\mathrm{pk} + \mathrm{ct}$, log scale). Compact \textbf{Chiral} trades $\approx 10\%$--$40\%$ wire overhead relative to \textsc{ML-KEM} at matched Core-SVP to eliminate cyclotomic subfields (versus \textsc{FrodoKEM}'s $12\times$--$14\times$ wire ratio), while scaling cleanly across $k \in \{3,4,5\}$ over a single well-conditioned $S_{251}$ ring (full official \texttt{lattice-estimator} \textsc{MATZOV} dual-hybrid costs in Table~\ref{tab:le}).}
+\label{fig:pareto}
+\end{figure}
+
+% ============================================================================
+\section{Conclusion and Reproducibility}
+\label{sec:conclusion}
+% ============================================================================
+
+By establishing the boundary-vs-interior codifferent conditioning dichotomy for prime-degree trinomials and instantiating Module-LWE over the balanced $S_{251}$ ring $R = \Z[t]/(t^{251} - t^{96} - 1)$, we have demonstrated a practical, formally certified post-cyclotomic Module-LWE KEM family. Compact \texttt{Chiral-753/1004/1255} retain dense $\mathrm{CBD}_2$ secrets, achieve closed-form bilinear Chernoff DFP bounds $\le 2^{-211.6}$, $2^{-212.7}$, and $2^{-177.4}$ alongside $183.0\text{ b}$, $240.3\text{ b}$, and $301.9\text{ b}$ concrete \textsc{MATZOV} dual-hybrid security in the official \texttt{lattice-estimator}, trade only $\approx 10\%$--$40\%$ wire overhead relative to \textsc{ML-KEM} (versus \textsc{FrodoKEM}'s $12\times$--$14\times$), execute in $123$--$233\,\mu\text{s}$ combined E+D in verified zero-SIMD scalar C99, and carry a $33$-theorem zero-Mathlib Lean~4 formal certification.
+
+Natural directions for future work include a hand-tuned ARMv8.2 NEON/SHA3-CE and AVX2 backend for \fpath{tools/chiral-c/}, formalizing the $\F_Q$ Montgomery NTT butterflies and classical Dedekind--Galois bridge directly in Lean~4, and investigating larger inert moduli $q$ to raise \texttt{Chiral-ZF-1255} above \textsc{ML-KEM-1024} under \textsc{MATZOV} dual-hybrid.
+
+\section*{Artifact Availability and Tooling Disclosure}
+\noindent\textbf{Reproducibility.} Repository: \url{https://github.com/steph4n-gh/tabularasa-lean}. All verification commands:
+\begin{itemize}
+  \item Lean~4 formalization ($33$ guarded theorems, \fpath{Discovered/}\allowbreak\fpath{BalancedTrinomialPhaseTransition.lean}):\\
+        {\small\ttfamily lake build --wfail Discovered.BalancedTrinomialPhaseTransition}
+  \item Constant-time C99 suite and OpenSSL harness (\fpath{tools/chiral-c/}):\\
+        {\small\ttfamily make all audit-asm verify-py test bench-vs-openssl bench-vs-openssl-scalar}
+  \item Reproducible numerical analysis and official \texttt{lattice-estimator} script:\\
+        {\small\ttfamily python3 paper\_chiral/compute\_paper\_data.py}\\
+        {\footnotesize\ttfamily PYTHONPATH=/path/to/lattice-estimator sage -python paper\_chiral/run\_lattice\_estimator.py}
+\end{itemize}
+
+\medskip
+\noindent\textbf{AI-assisted formalization and engineering disclosure.} Large-language-model research and coding assistants were used during this project for Lean~4 proof engineering, Kronecker witness synthesis, C99 implementation, adversarial review, and manuscript drafting. No mathematical, security, or performance claim rests on AI output: every Lean~4 theorem is independently checked from first principles by the Lean~4 kernel (\texttt{v4.36.0}, zero Mathlib, zero \lean{sorry}, zero \lean{native\_decide}, strictly \lean{[propext]}-only), every C99 output is independently cross-verified bit-for-bit against pure Python, compiled object code is directly audited via \texttt{objdump}, and all timing figures are measured live on hardware across multiple runs with anti-DCE checks.
+
+\bibliographystyle{amsplain}
+\bibliography{refs}
+
+\end{document}

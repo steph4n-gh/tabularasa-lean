@@ -35,6 +35,7 @@ modules = [
     ("Discovered/PrimeDegreeIrreducibility.lean", 85),
     ("Discovered/SntrupCorrectness.lean", 26),
     ("Discovered/NistSpGaloisRigidity.lean", 15),
+    ("Discovered/BalancedTrinomialPhaseTransition.lean", 33),
 ]
 forbidden_re = re.compile(r"\b(sorry|native_decide|omega|Classical\.choice|Quot\.sound|funext|set_option|Mathlib)\b")
 
@@ -112,5 +113,11 @@ tar -xzf release/eprint_ntru_prime_certifier.tar.gz -C "$TMP_DIR/eprint_bundle"
 (cd "$TMP_DIR/eprint_bundle" && tectonic main.tex >/dev/null)
 test -s "$TMP_DIR/eprint_bundle/main.pdf"
 echo "PASS: release/eprint_ntru_prime_certifier.tar.gz compiled cleanly."
+
+mkdir -p "$TMP_DIR/eprint_chiral_bundle"
+tar -xzf release/eprint_chiral.tar.gz -C "$TMP_DIR/eprint_chiral_bundle"
+(cd "$TMP_DIR/eprint_chiral_bundle" && tectonic main.tex >/dev/null)
+test -s "$TMP_DIR/eprint_chiral_bundle/main.pdf"
+echo "PASS: release/eprint_chiral.tar.gz compiled cleanly."
 
 echo "=== ALL 6 VERIFICATION STAGES PASSED ==="

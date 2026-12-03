@@ -6,9 +6,9 @@
 - **Repository:** [https://github.com/steph4n-gh/tabularasa-lean](https://github.com/steph4n-gh/tabularasa-lean)
 - **Lean Toolchain:** `leanprover/lean4:v4.36.0` (`lakefile.toml` enforces `warningAsError = true`)
 
-This repository contains two companion research papers, their complete standalone zero-Mathlib Lean 4 formalizations, a standalone Python 3 certificate-generating CLI tool for post-quantum polynomial rings, and reproducible arXiv / IACR ePrint source bundles.
+This repository contains three companion research papers, their complete standalone zero-Mathlib Lean 4 formalizations, a standalone Python 3 certificate-generating CLI tool for post-quantum polynomial rings, a zero-dependency constant-time C99 implementation of the Chiral KEM suite, and reproducible arXiv / IACR ePrint / Zenodo source bundles.
 
-Every public theorem across both papers uses **zero Mathlib**, **zero `sorry`**, **zero `native_decide`**, **zero `omega`**, **zero `Classical.choice`**, **zero `Quot.sound`**, **zero `funext`**, and **zero `set_option` overrides**, and carries a compile-time `#guard_msgs in #print axioms` guard showing strictly `[propext]` or zero axioms.
+Every public theorem across all three papers uses **zero Mathlib**, **zero `sorry`**, **zero `native_decide`**, **zero `omega`**, **zero `Classical.choice`**, **zero `Quot.sound`**, **zero `funext`**, and **zero `set_option` overrides**, and carries a compile-time `#guard_msgs in #print axioms` guard showing strictly `[propext]` or zero axioms.
 
 > [!NOTE]
 > **AI-Assisted Formalization Disclosure:** Large-language-model coding and proof-search assistants were used during this project to assist with Lean 4 proof engineering, witness synthesis, verification scripting, and manuscript drafting. No mathematical or cryptographic claim rests on AI output: every theorem is independently verified from first principles by the Lean 4 kernel (`lake build --wfail`, `#guard_msgs in #print axioms`, and `leanchecker`).
@@ -37,6 +37,15 @@ Every public theorem across both papers uses **zero Mathlib**, **zero `sorry`**,
 - **Standalone CLI Ring Certifier:** [`tools/ring-certifier/certify_ring.py`](tools/ring-certifier/certify_ring.py) ([CLI guide](tools/ring-certifier/README.md))
 - **IACR ePrint Source Bundle:** [`release/eprint_ntru_prime_certifier.tar.gz`](release/eprint_ntru_prime_certifier.tar.gz) (unpacked in [`release/eprint_ntru_prime_certifier/`](release/eprint_ntru_prime_certifier/))
 
+### Paper 3 — Chiral: Post-Cyclotomic Module-LWE via Balanced Trinomial Canonical-Embedding Conditioning, Formal $S_{251}$ Rigidity, and Verified Single-NTT Arithmetic
+
+- **IACR ePrint / Zenodo:** Preparing submission
+- **Manuscript:** [`paper_chiral/main.pdf`](paper_chiral/main.pdf) ([`paper_chiral/main.tex`](paper_chiral/main.tex))
+- **Formalization:** [`Discovered/BalancedTrinomialPhaseTransition.lean`](Discovered/BalancedTrinomialPhaseTransition.lean) (5,492 lines; 33/33 guarded public theorems: 2 zero-axiom, 31 `[propext]`-only) — certifies the codifferent identity & universal floor $|\lambda F'_{p,a}(\lambda)| \ge a$, sharp balanced-trinomial expansion $E_1 = C_{1,\infty} = 3$ and $512$-point integer negacyclic fold equivalence, exact `Compress_1` zero-failure decryption for `Chiral-ZF-753/1004/1255`, prime-degree inertness mod $5419$ and $6337$, monic $\mathbb{Z}[t]$-irreducibility, and a square-free Dedekind $S_{251}$ certificate at $\ell = 569$.
+- **Constant-Time C99 Implementation & OpenSSL Benchmark Suite:** [`tools/chiral-c/`](tools/chiral-c/) — zero-dependency strict ISO C99, zero hardware division instructions (`make audit-asm`), zero SIMD arithmetic instructions in strict-scalar mode (`-fno-vectorize -fno-slp-vectorize`, `123.3 µs` E+D / `8,111 ops/s` for `Chiral-753` on Apple M4 Pro), bit-exact Python cross-verification (`make verify-py`), `60,600` KEM round-trips + ASan/UBSan clean (`make test`), and head-to-head OpenSSL 4.1.0 benchmarks (`make bench-vs-openssl-scalar`).
+- **Numerical & Security Verification Scripts:** [`paper_chiral/compute_paper_data.py`](paper_chiral/compute_paper_data.py) (closed-form Hubbard–Stratonovich bilinear Chernoff DFP bounds $\le 2^{-211.6}, 2^{-212.7}, 2^{-177.4}$) and [`paper_chiral/run_lattice_estimator.py`](paper_chiral/run_lattice_estimator.py) (official `malb/lattice-estimator` commit `67e4e7d` evaluation: `183.0b / 240.3b / 301.9b` concrete MATZOV dual-hybrid security for `Chiral-753/1004/1255`, and `162.4b / 210.7b / 259.4b` for `Chiral-ZF-753/1004/1255`).
+- **Release Bundles:** [`release/eprint_chiral.tar.gz`](release/eprint_chiral.tar.gz) (IACR ePrint LaTeX source, unpacked in [`release/eprint_chiral/`](release/eprint_chiral/)) and [`release/zenodo_chiral_2026-12-03.tar.gz`](release/zenodo_chiral_2026-12-03.tar.gz) (clean source-only Zenodo artifact archive).
+
 ---
 
 ## Certified NIST Round 3 Streamlined NTRU Prime Parameter Sets
@@ -63,7 +72,7 @@ NIST Round 3 specifies six Streamlined NTRU Prime parameter sets (`sntrup653`, `
 
 ## Quickstart & One-Command Full Verification
 
-Run the complete end-to-end verification suite (baseline SHA-256 lock check, 198/198 `#guard_msgs` coverage & hygiene audit, `lake build --wfail`, all 14 `lake exe tabularasa test` groups, live CLI Lean-kernel tests, and clean Tectonic builds of both unpacked release tarballs):
+Run the complete end-to-end verification suite (baseline SHA-256 lock check, 231/231 `#guard_msgs` coverage & hygiene audit across all three papers, `lake build --wfail`, all 14 `lake exe tabularasa test` groups, live CLI Lean-kernel tests, and clean Tectonic builds of all three unpacked release tarballs):
 
 ```bash
 bash scripts/verify_all.sh

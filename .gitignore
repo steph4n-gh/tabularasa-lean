@@ -22,6 +22,20 @@ paper_crypto/*.fdb_latexmk
 paper_crypto/*.toc
 paper_crypto/*.blg
 paper_crypto/*.bbl
+paper_chiral/*.aux
+paper_chiral/*.log
+paper_chiral/*.out
+paper_chiral/*.fls
+paper_chiral/*.fdb_latexmk
+paper_chiral/*.toc
+paper_chiral/*.blg
+paper_chiral/*.bbl
+
+# Compiled C99 benchmark/test binaries & object files
+tools/chiral-c/*.o
+tools/chiral-c/bench_and_test
+tools/chiral-c/bench_vs_openssl
+tools/chiral-c/bench_vs_openssl_scalar
 
 # Python bytecode
 __pycache__/

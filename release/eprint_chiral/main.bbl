@@ -1,0 +1,151 @@
+\providecommand{\bysame}{\leavevmode\hbox to3em{\hrulefill}\thinspace}
+\providecommand{\MR}{\relax\ifhmode\unskip\space\fi MR }
+% \MRhref is called by the amsart/book/proc definition of \MR.
+\providecommand{\MRhref}[2]{%
+  \href{http://www.ams.org/mathscinet-getitem?mr=#1}{#2}
+}
+\providecommand{\href}[2]{#2}
+\begin{thebibliography}{10}
+
+\bibitem{albrecht2016subfield}
+Martin Albrecht, Shi Bai, and L{\'e}o Ducas, \emph{A subfield lattice attack on
+  overstretched {NTRU} assumptions: Cryptanalysis of some {FHE} and graded
+  encoding schemes}, Advances in Cryptology -- CRYPTO 2016, Lecture Notes in
+  Computer Science, vol. 9814, Springer, 2016, pp.~153--178.
+
+\bibitem{albrecht2024estimator}
+Martin~R. Albrecht, Rachel Player, Sam Scott, and {lattice-estimator
+  contributors}, \emph{The lattice estimator},
+  \url{https://github.com/malb/lattice-estimator}, 2026, Commit
+  \texttt{67e4e7d}.
+
+\bibitem{alkim2020frodokem}
+Erdem Alkim, Joppe~W. Bos, L{\'e}o Ducas, Patrick Longa, Ilya Mironov, Michael
+  Naehrig, Valeria Nikolaenko, Chris Peikert, Ananth Raghunathan, and Douglas
+  Stebila, \emph{{FrodoKEM}: Learning with errors key encapsulation}, NIST
+  Post-Quantum Cryptography Standardization Project, Round 3 Alternate
+  Candidate, 2020, \url{https://frodokem.org/}.
+
+\bibitem{alkim2021ntruprime}
+Erdem Alkim, Dean Yun-Li Cheng, Chi-Ming~Marvin Chung, H{\"u}lya Evkan, Leo
+  Wei-Lun Huang, Vincent Hwang, Ching-Lin~Trista Li, Ruben Niederhagen,
+  Cheng-Jhih Shih, Julian W{\"a}lde, and Bo-Yin Yang, \emph{Polynomial
+  multiplication in {NTRU Prime}: Comparison of optimization strategies on
+  {Cortex-M4}}, IACR Transactions on Cryptographic Hardware and Embedded
+  Systems \textbf{2021} (2021), no.~1, 217--238.
+
+\bibitem{arrington2026phase}
+Stephan Arrington, \emph{The exact complex radius-$1/2$ phase boundary for
+  difference-scaled magmas}, Zenodo,
+  \url{https://doi.org/10.5281/zenodo.24766474}, 2026.
+
+\bibitem{arrington2026ntruprime}
+\bysame, \emph{Zero-{Mathlib} formal certification of non-cyclotomic
+  post-quantum rings and {Streamlined NTRU Prime}}, Manuscript and Lean~4
+  formalization, \url{https://github.com/steph4n-gh/tabularasa-lean}, 2026.
+
+\bibitem{bernstein2019djbsort}
+Daniel~J. Bernstein, \emph{djbsort: Fast verified sorting},
+  \url{https://sorting.cr.yp.to/}, 2019.
+
+\bibitem{bernstein2020ntruprime3}
+Daniel~J. Bernstein, Billy~Bob Brumley, Ming-Shing Chen, Chitchanok
+  Chuengsatiansup, Tanja Lange, Adrian Marotzke, Bo-Yuan Peng, Nicola Tuveri,
+  Christine van Vredendaal, and Bo-Yin Yang, \emph{{NTRU Prime}: Round 3
+  specification}, NIST Post-Quantum Cryptography Standardization Project, Round
+  3 Submission, 2020, \url{https://ntruprime.cr.yp.to/}.
+
+\bibitem{bernstein2017ntruprime}
+Daniel~J. Bernstein, Chitchanok Chuengsatiansup, Tanja Lange, and Christine van
+  Vredendaal, \emph{{NTRU Prime}: Reducing attack surface at low cost},
+  Selected Areas in Cryptography -- SAC 2017, Lecture Notes in Computer
+  Science, vol. 10719, Springer, 2018, IACR Cryptology ePrint Archive, Report
+  2016/461, pp.~235--260.
+
+\bibitem{bos2018crystals}
+Joppe Bos, L{\'e}o Ducas, Eike Kiltz, Tancr{\`e}de Lepoint, Vadim Lyubashevsky,
+  John~M. Schanck, Peter Schwabe, Gregor Seiler, and Damien Stehl{\'e},
+  \emph{{CRYSTALS-Kyber}: A {CCA}-secure module-lattice-based {KEM}}, 2018 IEEE
+  European Symposium on Security and Privacy (EuroS\&P), IEEE, 2018,
+  pp.~353--367.
+
+\bibitem{brent1978fast}
+Richard~P. Brent and H.~T. Kung, \emph{Fast algorithms for manipulating formal
+  power series}, Journal of the ACM \textbf{25} (1978), no.~4, 581--595.
+
+\bibitem{chailloux2021lattice}
+Andr{\'e} Chailloux and Johanna Loyer, \emph{Lattice sieving via quantum random
+  walks}, Advances in Cryptology -- ASIACRYPT 2021, Lecture Notes in Computer
+  Science, vol. 13093, Springer, 2021, pp.~63--91.
+
+\bibitem{chung2021ntt}
+Chi-Ming~Marvin Chung, Vincent Hwang, Matthias~J. Kannwischer, Gregor Seiler,
+  Cheng-Jhih Shih, and Bo-Yin Yang, \emph{{NTT} multiplication for
+  {NTT}-unfriendly rings: New speed records for {Saber} and {NTRU} on
+  {Cortex-M4} and {AVX2}}, IACR Transactions on Cryptographic Hardware and
+  Embedded Systems \textbf{2021} (2021), no.~2, 159--188.
+
+\bibitem{cox2012galois}
+David~A. Cox, \emph{Galois theory}, 2nd ed., John Wiley \& Sons, 2012.
+
+\bibitem{cramer2016recovering}
+Ronald Cramer, L{\'e}o Ducas, Chris Peikert, and Oded Regev, \emph{Recovering
+  short generators of principal ideals in cyclotomic rings}, Advances in
+  Cryptology -- EUROCRYPT 2016, Lecture Notes in Computer Science, vol. 9666,
+  Springer, 2016, pp.~559--585.
+
+\bibitem{demoura2021lean4}
+Leonardo de~Moura and Sebastian Ullrich, \emph{The {Lean 4} theorem prover and
+  programming language}, Automated Deduction -- CADE 28, Lecture Notes in
+  Computer Science, vol. 12699, Springer, 2021, pp.~625--635.
+
+\bibitem{hofheinz2017modular}
+Dennis Hofheinz, Kathrin H{\"o}velmanns, and Eike Kiltz, \emph{A modular
+  analysis of the {Fujisaki--Okamoto} transformation}, Theory of Cryptography
+  -- TCC 2017, Lecture Notes in Computer Science, vol. 10677, Springer, 2017,
+  pp.~341--371.
+
+\bibitem{howgravegraham2007hybrid}
+Nick Howgrave-Graham, \emph{A hybrid lattice-reduction and meet-in-the-middle
+  attack against {NTRU}}, Advances in Cryptology -- CRYPTO 2007, Lecture Notes
+  in Computer Science, vol. 4622, Springer, 2007, pp.~150--169.
+
+\bibitem{langlois2015worstcase}
+Adeline Langlois and Damien Stehl{\'e}, \emph{Worst-case to average-case
+  reductions for module lattices}, Designs, Codes and Cryptography \textbf{75}
+  (2015), no.~3, 565--599.
+
+\bibitem{lyubashevsky2013ideal}
+Vadim Lyubashevsky, Chris Peikert, and Oded Regev, \emph{On ideal lattices and
+  learning with errors over rings}, Journal of the ACM \textbf{60} (2013),
+  no.~6, 43:1--43:35.
+
+\bibitem{matzov2022report}
+{MATZOV}, \emph{Report on the security of {LWE}: Improved dual lattice attack},
+  Zenodo, \url{https://doi.org/10.5281/zenodo.6412487}, 2022.
+
+\bibitem{nist2024fips203}
+{National Institute of Standards and Technology}, \emph{Module-lattice-based
+  key-encapsulation mechanism standard}, Federal Information Processing
+  Standards Publication FIPS 203, U.S. Department of Commerce, 2024.
+
+\bibitem{peikert2017pseudorandomness}
+Chris Peikert, Oded Regev, and Noah Stephens-Davidowitz, \emph{Pseudorandomness
+  of {Ring-LWE} for any ring and modulus}, Proceedings of the 49th Annual ACM
+  SIGACT Symposium on Theory of Computing (STOC 2017), ACM, 2017, pp.~461--473.
+
+\bibitem{rabin1980probabilistic}
+Michael~O. Rabin, \emph{Probabilistic algorithms in finite fields}, SIAM
+  Journal on Computing \textbf{9} (1980), no.~2, 273--280.
+
+\bibitem{rosca2018ringlwe}
+Miruna Ro{\c{s}}ca, Damien Stehl{\'e}, and Alexandre Wallet, \emph{On the
+  {Ring-LWE} and {Polynomial-LWE} problems}, Advances in Cryptology --
+  EUROCRYPT 2018, Lecture Notes in Computer Science, vol. 10820, Springer,
+  2018, pp.~146--173.
+
+\bibitem{selmer1956irreducibility}
+Ernst~S. Selmer, \emph{On the irreducibility of certain trinomials},
+  Mathematica Scandinavica \textbf{4} (1956), 287--302.
+
+\end{thebibliography}

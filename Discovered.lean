@@ -25,3 +25,4 @@ import Discovered.NonCyclotomicRingCertifier
 import Discovered.PrimeDegreeIrreducibility
 import Discovered.SntrupCorrectness
 import Discovered.NistSpGaloisRigidity
+import Discovered.BalancedTrinomialPhaseTransition
